@@ -1,0 +1,111 @@
+"""شاشة التقارير الإحصائية."""
+from __future__ import annotations
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QFrame,
+    QGridLayout,
+    QGroupBox,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ..api_client import ApiError
+from .widgets import error, fill_table, make_table
+
+
+class ReportsWindow(QWidget):
+    def __init__(self, client, employee, parent=None):
+        super().__init__(parent)
+        self.client = client
+        self.employee = employee
+        self.setLayoutDirection(Qt.RightToLeft)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 18, 18, 18)
+
+        toolbar = QVBoxLayout()
+        refresh_btn = QPushButton("تحديث التقارير")
+        refresh_btn.setObjectName("primary")
+        refresh_btn.clicked.connect(self.refresh)
+        toolbar.addWidget(refresh_btn)
+        layout.addLayout(toolbar)
+
+        self.cards: dict[str, QLabel] = {}
+        grid = QGridLayout()
+        cards = [
+            ("total_stores", "إجمالي المتاجر"),
+            ("active_stores", "المتاجر النشطة"),
+            ("inactive_stores", "المتاجر المبطلة"),
+            ("seizure", "عليها حجز"),
+            ("insurance", "عليها تأمين"),
+            ("benefit", "عليها انتفاع"),
+            ("lawsuit", "عليها دعوى"),
+            ("none", "بلا أي إشارة"),
+            ("pending_corrections", "طلبات تصحيح معلّقة"),
+            ("employees", "الموظفون"),
+        ]
+        for index, (key, label) in enumerate(cards):
+            card = QFrame()
+            card.setObjectName("card")
+            box = QVBoxLayout(card)
+            value = QLabel("—")
+            value.setObjectName("stat")
+            value.setAlignment(Qt.AlignCenter)
+            caption = QLabel(label)
+            caption.setObjectName("muted")
+            caption.setAlignment(Qt.AlignCenter)
+            box.addWidget(value)
+            box.addWidget(caption)
+            grid.addWidget(card, index // 5, index % 5)
+            self.cards[key] = value
+        layout.addLayout(grid)
+
+        bottom = QGridLayout()
+        type_box = QGroupBox("المتاجر حسب النوع")
+        type_layout = QVBoxLayout(type_box)
+        self.type_table = make_table(["النوع", "العدد"])
+        type_layout.addWidget(self.type_table)
+        bottom.addWidget(type_box, 0, 0)
+
+        activity_box = QGroupBox("نشاط الموظفين")
+        activity_layout = QVBoxLayout(activity_box)
+        self.activity_table = make_table(["الموظف", "العملية", "العدد"])
+        activity_layout.addWidget(self.activity_table)
+        bottom.addWidget(activity_box, 0, 1)
+        layout.addLayout(bottom)
+
+        rejected_box = QGroupBox("المحاولات المرفوضة (أحدث 100)")
+        rejected_layout = QVBoxLayout(rejected_box)
+        self.rejected_table = make_table(["الوقت", "الموظف", "العملية", "السبب"])
+        rejected_layout.addWidget(self.rejected_table)
+        layout.addWidget(rejected_box, 1)
+
+    def refresh(self) -> None:
+        try:
+            summary = self.client.report_summary()
+            activity = self.client.report_employee_activity()
+            rejected = self.client.report_rejected()
+        except ApiError as exc:
+            error(self, exc)
+            return
+
+        self.cards["total_stores"].setText(str(summary.get("total_stores", 0)))
+        self.cards["active_stores"].setText(str(summary.get("active_stores", 0)))
+        self.cards["inactive_stores"].setText(str(summary.get("inactive_stores", 0)))
+        flags = summary.get("flags", {})
+        for key in ("seizure", "insurance", "benefit", "lawsuit", "none"):
+            self.cards[key].setText(str(flags.get(key, 0)))
+        self.cards["pending_corrections"].setText(str(summary.get("pending_corrections", 0)))
+        self.cards["employees"].setText(str(summary.get("employees", 0)))
+
+        fill_table(self.type_table, [[k, v] for k, v in summary.get("by_store_type", {}).items()])
+        fill_table(self.activity_table, [
+            [x.get("employee_name"), x.get("action"), x.get("count")]
+            for x in activity.get("items", [])
+        ])
+        fill_table(self.rejected_table, [
+            [x.get("occurred_at"), x.get("employee_name"), x.get("action"), x.get("reason") or "—"]
+            for x in rejected.get("items", [])[:100]
+        ])
