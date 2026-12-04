@@ -25,6 +25,12 @@ def backup(db_path: Path, backup_dir: Path, retention_days: int = 30) -> Path:
         destination.close()
         source.close()
 
+    try:
+        with open(backup_dir / "backup.log", "a", encoding="utf-8") as log:
+            log.write(f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\t{target}\t{target.stat().st_size} bytes\n")
+    except OSError:
+        pass
+
     cutoff = datetime.now() - timedelta(days=retention_days)
     for old in backup_dir.glob("sejel_*.db"):
         try:

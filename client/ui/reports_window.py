@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -92,11 +93,19 @@ class ReportsWindow(QWidget):
         bottom.addWidget(activity_box, 0, 1)
         layout.addLayout(bottom)
 
+        self.log_tabs = QTabWidget()
         rejected_box = QGroupBox("المحاولات المرفوضة (أحدث 100)")
         rejected_layout = QVBoxLayout(rejected_box)
         self.rejected_table = make_table(["الوقت", "الموظف", "العملية", "السبب"])
         rejected_layout.addWidget(self.rejected_table)
-        layout.addWidget(rejected_box, 1)
+        self.log_tabs.addTab(rejected_box, "المحاولات المرفوضة")
+
+        login_box = QGroupBox("سجل الدخول والخروج (للمدير)")
+        login_layout = QVBoxLayout(login_box)
+        self.login_table = make_table(["الوقت", "الموظف", "العملية", "السبب", "IP"])
+        login_layout.addWidget(self.login_table)
+        self.log_tabs.addTab(login_box, "سجل الدخول")
+        layout.addWidget(self.log_tabs, 1)
 
     def created_in_period(self) -> None:
         if not self.date_from.text().strip() or not self.date_to.text().strip():
@@ -115,6 +124,9 @@ class ReportsWindow(QWidget):
             summary = self.client.report_summary()
             activity = self.client.report_employee_activity()
             rejected = self.client.report_rejected()
+            login = {"items": []}
+            if self.employee.get("role") == "manager" and hasattr(self.client, "report_login_log"):
+                login = self.client.report_login_log()
         except ApiError as exc:
             error(self, exc)
             return
@@ -136,4 +148,8 @@ class ReportsWindow(QWidget):
         fill_table(self.rejected_table, [
             [x.get("occurred_at"), x.get("employee_name"), x.get("action"), x.get("reason") or "—"]
             for x in rejected.get("items", [])[:100]
+        ])
+        fill_table(self.login_table, [
+            [x.get("occurred_at"), x.get("employee_name"), x.get("action"), x.get("reason") or "—", x.get("ip_address") or "—"]
+            for x in login.get("items", [])[:100]
         ])
