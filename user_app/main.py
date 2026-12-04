@@ -1,0 +1,33 @@
+"""تشغيل تطبيق المستخدمين — لكل الموظفين."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from common.ui.login import LoginWindow  # noqa: E402
+from common.ui.theme import create_app  # noqa: E402
+
+from user_app.window import UserWindow  # noqa: E402
+
+
+def main() -> int:
+    app = create_app("نظام سجل المتجر — تطبيق المستخدمين")
+    login = LoginWindow("user")
+
+    def open_window(service, result):
+        window = UserWindow(service, result)
+        window.logged_out.connect(login.show)
+        window.show()
+        login.hide()
+
+    login.logged_in.connect(open_window)
+    login.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

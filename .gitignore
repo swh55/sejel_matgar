@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# قاعدة البيانات والنسخ
+*.db
+*.db-wal
+*.db-shm
+backups/
+imports/
+database/*_config.json
+
+# بناء التطبيقات
+build/
+dist/
+*.spec
+
+# محررات النظام
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
