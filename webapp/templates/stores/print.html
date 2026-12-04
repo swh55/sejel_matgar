@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>صحيفة متجر رقم {{ store.store_number }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/print.css') }}">
+</head>
+<body>
+<div class="sheet">
+  <header class="sheet-head">
+    <div class="sheet-brand">
+      <div class="sheet-emblem">س</div>
+      <div>
+        <div class="sheet-registry">الجمهورية العربية السورية</div>
+        <div class="sheet-office">{{ registry_name }}</div>
+        <div class="sheet-doc">صحيفة متجر — سجل المتاجر</div>
+      </div>
+    </div>
+    <div class="sheet-meta">
+      <div><span>رقم المتجر:</span><strong>{{ store.store_number }}</strong></div>
+      <div><span>تاريخ الطباعة:</span><strong>{{ today }}</strong></div>
+      <div><span>الحالة:</span><strong>{{ 'نشط' if store.is_active else 'مبطل' }}</strong></div>
+    </div>
+  </header>
+
+  <section class="sheet-section">
+    <h2>أولًا: الهوية والعنوان</h2>
+    <div class="sheet-grid">
+      {% for field in ('store_number', 'address', 'real_estate_area', 'minutes_number', 'subdivision_number', 'plot', 'neighborhood', 'street', 'shop_number', 'building', 'doors') %}
+        <div class="sheet-row {{ 'wide' if field == 'address' else '' }}">
+          <span>{{ field_labels[field] }}</span>
+          <strong>{{ store.get(field) or '—' }}</strong>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="sheet-section">
+    <h2>ثانيًا: الملكية والاستثمار والسجل التجاري</h2>
+    <div class="sheet-grid">
+      {% for field in ('owner', 'owner_id_date', 'investors', 'investors_id_date', 'commercial_register_number', 'commercial_register_date') %}
+        <div class="sheet-row {{ 'wide' if field in ('owner', 'investors') else '' }}">
+          <span>{{ field_labels[field] }}</span>
+          <strong>{{ store.get(field) or '—' }}</strong>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="sheet-section">
+    <h2>ثالثًا: الوصف والإشارات</h2>
+    <div class="sheet-grid">
+      {% for field in ('store_type', 'folder', 'store_date', 'store_elements', 'store_branches', 'managers_and_authorized', 'governorate', 'notes') %}
+        <div class="sheet-row {{ 'wide' if field in ('store_elements', 'managers_and_authorized', 'notes') else '' }}">
+          <span>{{ field_labels[field] }}</span>
+          <strong>{{ store.get(field) or '—' }}</strong>
+        </div>
+      {% endfor %}
+    </div>
+    <table class="sheet-flags">
+      <thead><tr><th>نوع الإشارة</th><th>النص</th></tr></thead>
+      <tbody>
+        {% for field in flag_fields %}
+          <tr><td>{{ field_labels[field] }}</td><td>{{ store.get(field) or 'بدون إشارة' }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <footer class="sheet-foot">
+    <div class="signature">
+      <span>الموظف المسؤول</span>
+      <div class="sig-line"></div>
+    </div>
+    <div class="stamp">
+      <span>ختم الأمانة</span>
+    </div>
+  </footer>
+</div>
+<div class="print-bar no-print">
+  <button type="button" onclick="window.print()">طباعة / حفظ PDF</button>
+  <button type="button" onclick="window.close()">إغلاق</button>
+</div>
+</body>
+</html>

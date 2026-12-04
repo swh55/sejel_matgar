@@ -1,0 +1,45 @@
+"""اللوحة الرئيسية."""
+from __future__ import annotations
+
+from flask import Blueprint, render_template
+
+from common.audit import audit_scope
+
+from ..deps import get_service, login_required
+from ..labels import ACTION_LABELS, FIELD_LABELS
+
+bp = Blueprint("dashboard", __name__)
+
+
+@bp.route("/")
+@login_required
+def index():
+    service = get_service()
+    summary = service.report_summary()
+
+    recent_stores = service.db.query(
+        """SELECT id, store_number, address, owner, store_type, governorate,
+                  is_active, created_at
+           FROM stores ORDER BY id DESC LIMIT 6"""
+    )
+
+    scope = audit_scope(service.employee["role"])
+    if scope == "none":
+        recent_audit: list[dict] = []
+    else:
+        where = "WHERE employee_id = ?" if scope == "own" else ""
+        params = (service.employee["id"],) if scope == "own" else ()
+        recent_audit = service.db.query(
+            f"SELECT * FROM audit_log {where} ORDER BY id DESC LIMIT 6", params
+        )
+
+    return render_template(
+        "dashboard.html",
+        page_title="الرئيسية",
+        page_sub=f"أهلًا بك، {service.employee['full_name']}",
+        summary=summary,
+        recent_stores=recent_stores,
+        recent_audit=recent_audit,
+        action_labels=ACTION_LABELS,
+        field_labels=FIELD_LABELS,
+    )

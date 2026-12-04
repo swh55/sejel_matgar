@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% from "components/_pagination.html" import pagination %}
+{% block content %}
+<form class="filter-card" method="get" action="{{ url_for('stores.index') }}">
+  <div class="filter-grid">
+    <div class="field">
+      <label for="store_number">رقم المتجر</label>
+      <input id="store_number" name="store_number" type="text" value="{{ filters.get('store_number', '') }}" placeholder="مثال: 1007" inputmode="numeric">
+    </div>
+    <div class="field">
+      <label for="owner">صاحب المتجر</label>
+      <input id="owner" name="owner" type="text" value="{{ filters.get('owner', '') }}" placeholder="جزء من الاسم">
+    </div>
+    <div class="field">
+      <label for="address">العنوان</label>
+      <input id="address" name="address" type="text" value="{{ filters.get('address', '') }}" placeholder="حي أو شارع أو بناء">
+    </div>
+    <div class="field">
+      <label for="store_type">نوع المتجر</label>
+      <input id="store_type" name="store_type" type="text" value="{{ filters.get('store_type', '') }}" placeholder="متجر نهائي / يحتاج تدقيق">
+    </div>
+    <div class="field">
+      <label for="governorate">المحافظة</label>
+      <input id="governorate" name="governorate" type="text" value="{{ filters.get('governorate', '') }}" placeholder="حلب">
+    </div>
+    <div class="field">
+      <label for="status">الحالة</label>
+      <select id="status" name="status">
+        <option value="active" {% if filters.get('status', 'active') == 'active' %}selected{% endif %}>نشطة</option>
+        <option value="inactive" {% if filters.get('status') == 'inactive' %}selected{% endif %}>مبطلة</option>
+        <option value="all" {% if filters.get('status') == 'all' %}selected{% endif %}>الكل</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="flags">الإشارات</label>
+      <select id="flags" name="flags">
+        <option value="" {% if not filters.get('flags') %}selected{% endif %}>كل الإشارات</option>
+        <option value="insurance" {% if filters.get('flags') == 'insurance' %}selected{% endif %}>تأمين</option>
+        <option value="benefit" {% if filters.get('flags') == 'benefit' %}selected{% endif %}>انتفاع</option>
+        <option value="seizure" {% if filters.get('flags') == 'seizure' %}selected{% endif %}>حجز</option>
+        <option value="lawsuit" {% if filters.get('flags') == 'lawsuit' %}selected{% endif %}>إشارات دعوى</option>
+        <option value="other" {% if filters.get('flags') == 'other' %}selected{% endif %}>أخرى</option>
+        <option value="none" {% if filters.get('flags') == 'none' %}selected{% endif %}>بدون إشارات</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="date_from">من تاريخ</label>
+      <input id="date_from" name="date_from" type="date" value="{{ filters.get('date_from', '') }}">
+    </div>
+    <div class="field">
+      <label for="date_to">إلى تاريخ</label>
+      <input id="date_to" name="date_to" type="date" value="{{ filters.get('date_to', '') }}">
+    </div>
+  </div>
+  <div class="filter-actions">
+    <button class="btn btn-primary" type="submit">
+      <svg class="icon"><use href="#i-search"/></svg> بحث
+    </button>
+    <a class="btn btn-ghost" href="{{ url_for('stores.index') }}">إعادة تعيين</a>
+    <div class="filter-spacer"></div>
+    <div class="export-group">
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('stores.export', fmt='xlsx') }}{% if query_string %}?{{ query_string }}{% endif %}">
+        <svg class="icon"><use href="#i-download"/></svg> Excel
+      </a>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('stores.export', fmt='csv') }}{% if query_string %}?{{ query_string }}{% endif %}">
+        <svg class="icon"><use href="#i-file"/></svg> CSV
+      </a>
+    </div>
+  </div>
+</form>
+
+<div class="results-head">
+  <div>
+    <h2>نتائج البحث</h2>
+    <p class="muted">
+      {{ total }} سجل
+      {% if fuzzy_used %} — استُخدم البحث التقريبي لعدم وجود مطابقة حرفية{% endif %}
+    </p>
+  </div>
+  {% if can('create_store') %}
+  <a class="btn btn-gold" href="{{ url_for('stores.new') }}">
+    <svg class="icon"><use href="#i-plus"/></svg> إضافة متجر جديد
+  </a>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="table table-hover">
+      <thead>
+        <tr>
+          <th class="col-num">رقم</th>
+          <th>العنوان</th>
+          <th>صاحب المتجر</th>
+          <th>نوع المتجر</th>
+          <th>المحافظة</th>
+          <th>الإشارات</th>
+          <th>الحالة</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for store in items %}
+        <tr>
+          <td><a class="table-link strong" href="{{ url_for('stores.detail', store_id=store.id) }}">{{ store.store_number }}</a></td>
+          <td class="cell-truncate" title="{{ store.address }}">{{ store.address }}</td>
+          <td class="cell-truncate">{{ store.owner or '—' }}</td>
+          <td>{{ store.store_type or '—' }}</td>
+          <td>{{ store.governorate or '—' }}</td>
+          <td>
+            <div class="flag-badges">
+              {% set ns = namespace(count=0) %}
+              {% for flag in flag_fields %}
+                {% if store[flag] %}
+                  {% if ns.count < 2 %}
+                    <span class="badge flag">{{ field_labels[flag] }}</span>
+                  {% endif %}
+                  {% set ns.count = ns.count + 1 %}
+                {% endif %}
+              {% endfor %}
+              {% if ns.count > 2 %}<span class="badge muted">+{{ ns.count - 2 }}</span>{% endif %}
+              {% if ns.count == 0 %}<span class="muted">—</span>{% endif %}
+            </div>
+          </td>
+          <td>
+            {% if store.is_active %}<span class="badge ok">نشط</span>{% else %}<span class="badge danger">مبطل</span>{% endif %}
+          </td>
+          <td class="col-actions">
+            <a class="icon-btn" href="{{ url_for('stores.detail', store_id=store.id) }}" title="عرض الملف">
+              <svg class="icon"><use href="#i-eye"/></svg>
+            </a>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8">
+          <div class="empty">
+            <svg class="icon"><use href="#i-search"/></svg>
+            <h3>لا توجد نتائج مطابقة</h3>
+            <p>جرّب تعديل كلمات البحث أو إزالة بعض عوامل التصفية.</p>
+          </div>
+        </td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if items %}
+  <div class="table-foot">
+    <span class="muted">عرض {{ items|length }} من {{ total }} سجلًا</span>
+    {{ pagination(page, pages, query_string, total, page_size) }}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

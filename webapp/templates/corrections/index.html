@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="segmented" role="tablist">
+  <a class="segment {% if status == 'pending' %}active{% endif %}" href="{{ url_for('corrections.index', status='pending') }}">
+    قيد الانتظار <span class="seg-count">{{ counts.pending }}</span>
+  </a>
+  <a class="segment {% if status == 'approved' %}active{% endif %}" href="{{ url_for('corrections.index', status='approved') }}">
+    معتمدة <span class="seg-count">{{ counts.approved }}</span>
+  </a>
+  <a class="segment {% if status == 'rejected' %}active{% endif %}" href="{{ url_for('corrections.index', status='rejected') }}">
+    مرفوضة <span class="seg-count">{{ counts.rejected }}</span>
+  </a>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <h2>{% if status == 'pending' %}طلبات بانتظار المراجعة{% elif status == 'approved' %}طلبات معتمدة{% else %}طلبات مرفوضة{% endif %}</h2>
+      <p class="muted">يعتمد المدير تصحيح حقول الهوية بعد التحقق من سبب التصحيح</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="table table-hover">
+      <thead>
+        <tr>
+          <th>المتجر</th>
+          <th>الحقل</th>
+          <th>القيمة الحالية</th>
+          <th>القيمة المقترحة</th>
+          <th>السبب</th>
+          <th>مقدم الطلب</th>
+          <th>التاريخ</th>
+          <th class="col-actions">إجراء</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for req in items %}
+        <tr>
+          <td><a class="table-link strong" href="{{ url_for('stores.detail', store_id=req.store_id) }}">{{ req.store_number }}</a></td>
+          <td>{{ field_labels.get(req.field_name, req.field_name) if field_labels is defined else req.field_name }}</td>
+          <td class="cell-truncate" title="{{ req.old_value_snapshot }}">{{ req.old_value_snapshot or '—' }}</td>
+          <td class="cell-truncate" title="{{ req.proposed_value }}">{{ req.proposed_value }}</td>
+          <td class="cell-truncate" title="{{ req.reason }}">{{ req.reason }}</td>
+          <td>{{ req.requested_by_name or '' }}</td>
+          <td>{{ req.requested_at[:16].replace('T', ' ') }}</td>
+          <td class="col-actions">
+            {% if status == 'pending' %}
+            <div class="row-actions">
+              <button class="icon-btn ok" type="button" title="اعتماد" data-correction-approve="{{ req.id }}">
+                <svg class="icon"><use href="#i-check"/></svg>
+              </button>
+              <button class="icon-btn danger" type="button" title="رفض" data-correction-reject="{{ req.id }}">
+                <svg class="icon"><use href="#i-x"/></svg>
+              </button>
+            </div>
+            {% else %}
+              <span class="badge {{ 'ok' if status == 'approved' else 'danger' }}">
+                {{ 'معتمد' if status == 'approved' else 'مرفوض' }}
+              </span>
+              {% if req.review_note %}<div class="muted small">{{ req.review_note }}</div>{% endif %}
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8">
+          <div class="empty">
+            <svg class="icon"><use href="#i-clipboard"/></svg>
+            <h3>لا توجد طلبات هنا</h3>
+            <p>{% if status == 'pending' %}لا توجد طلبات تصحيح بانتظار المراجعة.{% else %}لا توجد طلبات في هذه الحالة.{% endif %}</p>
+          </div>
+        </td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="review-modal">
+  <div class="modal modal-sm" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div><h2 id="review-title">مراجعة طلب التصحيح</h2><p class="muted">يمكنك إضافة ملاحظة للموظف.</p></div>
+      <button class="icon-btn" type="button" data-close-modal><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+    <form class="modal-body" id="review-form">
+      <input type="hidden" name="request_id" id="review-id">
+      <input type="hidden" name="decision" id="review-decision">
+      <div class="field">
+        <label for="review-note">ملاحظة المراجعة</label>
+        <textarea id="review-note" name="note" rows="3" placeholder="سبب الاعتماد أو الرفض"></textarea>
+      </div>
+    </form>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" type="button" data-close-modal>إلغاء</button>
+      <button class="btn btn-primary" type="button" id="confirm-review">تأكيد</button>
+    </div>
+  </div>
+</div>
+{% endblock %}

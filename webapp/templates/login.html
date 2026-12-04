@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block body_class %}auth-page{% endblock %}
+{% block guest %}
+<div class="auth">
+  <section class="auth-visual">
+    <div class="auth-glow"></div>
+    <div class="auth-visual-inner">
+      <div class="auth-emblem">س</div>
+      <h2>سجل المتجر</h2>
+      <p class="auth-lead">أمانة السجل التجاري بحلب</p>
+      <ul class="auth-points">
+        <li><svg class="icon"><use href="#i-shield"/></svg><span>سجل موثّق لكل عملية باسم الموظف ووقتها</span></li>
+        <li><svg class="icon"><use href="#i-database"/></svg><span>قاعدة بيانات واحدة مشتركة على الشبكة المحلية</span></li>
+        <li><svg class="icon"><use href="#i-search"/></svg><span>بحث عربي ذكي يتجاهل الهمزات والتشكيل</span></li>
+      </ul>
+    </div>
+    <div class="auth-watermark" aria-hidden="true">سجل</div>
+    <div class="auth-visual-foot">أمانة السجل التجاري بحلب — نظام داخلي</div>
+  </section>
+
+  <section class="auth-panel">
+    <div class="auth-card">
+      <div class="auth-logo">س</div>
+      <h1>تسجيل الدخول</h1>
+      <p class="auth-sub">أدخل بياناتك للمتابعة إلى نظام السجل</p>
+
+      {% if error %}
+        <div class="alert alert-error">
+          <svg class="icon"><use href="#i-alert"/></svg>
+          <span>{{ error }}</span>
+        </div>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('auth.login') }}" class="auth-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="username">اسم المستخدم</label>
+          <div class="input-icon">
+            <svg class="icon"><use href="#i-users"/></svg>
+            <input id="username" name="username" type="text" value="{{ username }}" autocomplete="username" autofocus required>
+          </div>
+        </div>
+        <div class="field">
+          <label for="password">كلمة المرور</label>
+          <div class="input-icon">
+            <svg class="icon"><use href="#i-lock"/></svg>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-block" type="submit">
+          <svg class="icon"><use href="#i-arrow-left"/></svg>
+          <span>دخول</span>
+        </button>
+      </form>
+
+      <div class="auth-foot">
+        <span>الإصدار {{ app_version }}</span>
+        <span class="dot"></span>
+        <span>{{ registry_name }}</span>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

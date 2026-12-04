@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head">
+      <div><h2>استيراد ملف Excel</h2><p class="muted">ملف .xlsx بحد أقصى 12 ميجابايت — تُعالَج البيانات على دفعات</p></div>
+      <svg class="icon icon-lg gold"><use href="#i-upload"/></svg>
+    </div>
+    <div class="card-body">
+      <form method="post" action="{{ url_for('imports.upload') }}" enctype="multipart/form-data" class="upload-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <label class="dropzone" for="import-file">
+          <svg class="icon"><use href="#i-file"/></svg>
+          <strong>اختر ملف Excel</strong>
+          <span>أو اسحب الملف وأفلته هنا</span>
+          <input id="import-file" name="file" type="file" accept=".xlsx" required>
+        </label>
+        <button class="btn btn-primary" type="submit">
+          <svg class="icon"><use href="#i-upload"/></svg> بدء الاستيراد
+        </button>
+      </form>
+      {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div><h2>قالب الاستيراد</h2><p class="muted">حمّل القالب واملأ الأعمدة ثم أعد رفعه</p></div>
+      <svg class="icon icon-lg gold"><use href="#i-download"/></svg>
+    </div>
+    <div class="card-body">
+      <ol class="steps-list">
+        <li>حمّل ملف القالب.</li>
+        <li>املأ بيانات المتاجر — عمودا رقم المتجر والعنوان إلزاميان.</li>
+        <li>احفظ الملف بصيغة .xlsx ثم ارفعه من البطاقة المجاورة.</li>
+        <li>راجع تقرير النتائج: المدرج، المرفوض، وما يحتاج مراجعة.</li>
+      </ol>
+      <a class="btn btn-ghost" href="{{ url_for('imports.template') }}">
+        <svg class="icon"><use href="#i-download"/></svg> تنزيل القالب
+      </a>
+    </div>
+  </section>
+</div>
+
+{% if result %}
+<section class="card result-card">
+  <div class="card-head">
+    <div><h2>نتيجة الاستيراد</h2><p class="muted">الملف: {{ result.file_name }}</p></div>
+    <span class="badge {{ 'ok' if result.rejected == 0 else 'warning' }}">مكتمل</span>
+  </div>
+  <div class="card-body">
+    <div class="result-stats">
+      <div><span class="stat-value">{{ result.total_rows }}</span><span class="stat-label">إجمالي السجلات</span></div>
+      <div class="tone-ok"><span class="stat-value">{{ result.inserted }}</span><span class="stat-label">مدرجة</span></div>
+      <div class="tone-danger"><span class="stat-value">{{ result.rejected }}</span><span class="stat-label">مرفوضة</span></div>
+      <div class="tone-warning"><span class="stat-value">{{ result.review }}</span><span class="stat-label">تحتاج مراجعة</span></div>
+    </div>
+    {% if result.errors %}
+      <h3>الأخطاء</h3>
+      <ul class="result-list">{{ result.errors|join('</li><li>')|safe }}</ul>
+    {% endif %}
+    {% if result.review_items %}
+      <h3>سجلات تحتاج مراجعة</h3>
+      <ul class="result-list">{{ result.review_items|join('</li><li>')|safe }}</ul>
+    {% endif %}
+    {% if result.report_path %}
+      <p class="hint"><svg class="icon"><use href="#i-info"/></svg> حُفظ تقرير مفصل في: {{ result.report_path }}</p>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-head"><div><h2>آخر عمليات الاستيراد</h2><p class="muted">سجل الملفات التي تمت معالجتها</p></div></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>الملف</th><th>الموظف</th><th>الإجمالي</th><th>مدرج</th><th>مرفوض</th><th>مراجعة</th><th>التاريخ</th></tr></thead>
+      <tbody>
+      {% for job in jobs %}
+        <tr>
+          <td class="cell-truncate">{{ job.file_name }}</td>
+          <td>{{ job.employee_name }}</td>
+          <td>{{ job.total_rows }}</td>
+          <td class="tone-ok">{{ job.inserted }}</td>
+          <td class="tone-danger">{{ job.rejected }}</td>
+          <td class="tone-warning">{{ job.review }}</td>
+          <td class="nowrap">{{ job.created_at[:16].replace('T', ' ') }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7"><div class="empty"><p>لم تُستورد أي ملفات بعد.</p></div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

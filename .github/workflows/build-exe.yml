@@ -1,8 +1,7 @@
 name: Build Windows EXE
 
-# يبني تطبيقين قابلين للتنفيذ على Windows (تطبيق الإدارة وتطبيق المستخدمين)
-# تلقائيًا عند كل دفعة إلى الفرع main، وينشر نسخة Release عند دفع وسم v*
-# لا يحتاج المستخدم إلى تثبيت Python أو PyInstaller أو تشغيل أي أمر بناء.
+# يبني مثبّت النظام (SejelMatgar.exe) تلقائيًا على Windows عند كل دفعة إلى main،
+# وينشر Release جاهزًا للتحميل عند دفع وسم v*. لا يحتاج المستخدم إلى بناء أي شيء.
 
 on:
   push:
@@ -19,17 +18,9 @@ concurrency:
 
 jobs:
   build:
-    name: Build ${{ matrix.app }}
+    name: Build SejelMatgar.exe
     runs-on: windows-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - app: SejelAdmin
-            entry: admin_app/main.py
-          - app: SejelUser
-            entry: user_app/main.py
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -46,21 +37,21 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements-build.txt
 
-      - name: Build ${{ matrix.app }}.exe
+      - name: Build SejelMatgar.exe
         run: >
           python -m PyInstaller --noconfirm --clean --windowed
-          --name ${{ matrix.app }}
+          --name SejelMatgar
+          --add-data "webapp/templates;webapp/templates"
+          --add-data "webapp/static;webapp/static"
           --add-data "database;database"
           --paths .
           --collect-all argon2-cffi
-          ${{ matrix.entry }}
+          installer/main.py
 
-      - name: Smoke test (startup check)
+      - name: Smoke test (Flask + Tk startup)
         timeout-minutes: 3
-        env:
-          QT_QPA_PLATFORM: offscreen
         run: |
-          $exe = "dist\${{ matrix.app }}\${{ matrix.app }}.exe"
+          $exe = "dist\SejelMatgar\SejelMatgar.exe"
           if (-not (Test-Path $exe)) { throw "Missing executable: $exe" }
           $proc = Start-Process -FilePath $exe -ArgumentList "--smoke" -Wait -PassThru
           if ($proc.ExitCode -ne 0) { throw "Smoke test failed with exit code $($proc.ExitCode)" }
@@ -68,14 +59,14 @@ jobs:
 
       - name: Package
         run: |
-          Compress-Archive -Path "dist\${{ matrix.app }}" -DestinationPath "${{ matrix.app }}-windows-x64.zip"
-          Get-Item "${{ matrix.app }}-windows-x64.zip" | Select-Object Name, Length
+          Compress-Archive -Path "dist\SejelMatgar" -DestinationPath "SejelMatgar-windows-x64.zip"
+          Get-Item "SejelMatgar-windows-x64.zip" | Select-Object Name, Length
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.app }}-windows-x64
-          path: ${{ matrix.app }}-windows-x64.zip
+          name: SejelMatgar-windows-x64
+          path: SejelMatgar-windows-x64.zip
           retention-days: 30
           if-no-files-found: error
 
@@ -87,12 +78,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download builds
+      - name: Download build
         uses: actions/download-artifact@v4
         with:
-          pattern: "*-windows-x64"
+          name: SejelMatgar-windows-x64
           path: dist
-          merge-multiple: true
 
       - name: Generate checksums
         run: |

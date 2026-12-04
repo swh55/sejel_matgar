@@ -73,6 +73,15 @@ class Service:
         self.employee = _employee_public(row)
         return {"employee": self.employee, "registry": REGISTRY_INFO, "time": now_str()}
 
+    def load_session(self, user_id: int) -> bool:
+        """استعادة الجلسة من قاعدة البيانات — تُستخدم في واجهة الويب."""
+        row = self.db.one("SELECT * FROM employees WHERE id = ?", (user_id,))
+        if row is None or not row["is_active"]:
+            self.employee = None
+            return False
+        self.employee = _employee_public(row)
+        return True
+
     # ------------------------------------------------------------ الدخول
     def login(self, username: str, password: str) -> dict:
         username = (username or "").strip()
@@ -173,8 +182,8 @@ class Service:
     def search_stores(self, params: dict) -> dict:
         return stores.search_stores(self, params)
 
-    def get_store(self, store_id: int) -> dict:
-        return stores.get_store(self, store_id)
+    def get_store(self, store_id: int, log_view: bool = True) -> dict:
+        return stores.get_store(self, store_id, log_view=log_view)
 
     def duplicate_check(self, payload: dict) -> dict:
         return stores.duplicate_check(self, payload)
@@ -194,7 +203,7 @@ class Service:
     def store_corrections(self, store_id: int) -> dict:
         return corrections.for_store(self, store_id)
 
-    def export_search(self, filters: dict) -> bytes:
+    def export_search(self, filters: dict, fmt: str = "xlsx") -> bytes:
         rows = stores.list_for_export(self, filters)
         log(self.db.conn, self.employee, "export", table_name="stores",
             reason=f"تصدير نتائج البحث ({len(rows)} سجلًا)",
@@ -202,6 +211,8 @@ class Service:
         log_access(self.db.conn, self.employee, "export_search", target_type="store",
                    registry_id=REGISTRY_ID, machine=self.machine_name, app=self.app_name)
         self.db.commit()
+        if fmt == "csv":
+            return exporter.build_stores_csv(rows)
         return exporter.build_stores_workbook(rows)
 
     # ------------------------------------------------------------ السجلات

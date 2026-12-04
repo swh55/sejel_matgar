@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+{% block content %}
+{% if error %}
+  <div class="alert alert-error">
+    <svg class="icon"><use href="#i-alert"/></svg>
+    <span>{{ error }}</span>
+  </div>
+{% endif %}
+
+{% if check %}
+  {% if check.exact_number %}
+    <div class="alert alert-danger">
+      <strong>رقم المتجر مكرر:</strong> الرقم {{ check.exact_number.store_number }} مسجّل مسبقًا — {{ check.exact_number.address }}
+    </div>
+  {% endif %}
+  {% if check.exact_fingerprint %}
+    <div class="alert alert-danger">
+      <strong>بصمة الموقع مكررة:</strong> تطابق المتجر رقم {{ check.exact_fingerprint.store_number }} — {{ check.exact_fingerprint.address }}
+    </div>
+  {% endif %}
+  {% if check.partial_matches %}
+    <div class="alert alert-warning">
+      <strong>تطابق جزئي محتمل:</strong>
+      <ul class="alert-list">
+        {% for match in check.partial_matches[:5] %}
+          <li>رقم {{ match.store_number }} — {{ match.address }}</li>
+        {% endfor %}
+      </ul>
+      {% if can('override_partial_match') %}
+        <p>أدخل سبب عدم التطابق في الحقل أسفل بيانات الهوية للمتابعة.</p>
+      {% else %}
+        <p>لا تملك صلاحية تجاوز التطابق الجزئي — راجع المشرف أو المدير.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+  {% if check.name_warnings %}
+    <div class="alert alert-warning">
+      <strong>تنبيهات الأسماء:</strong>
+      <ul class="alert-list">
+        {% for warn in check.name_warnings %}<li>{{ warn.message }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+  {% if check.warnings %}
+    <div class="alert alert-warning">
+      <ul class="alert-list">
+        {% for warn in check.warnings %}<li>{{ warn }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+{% endif %}
+
+<form method="post" action="{{ url_for('stores.new') }}" id="store-form" class="wizard" novalidate>
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+
+  <div class="wizard-steps" id="wizard-steps">
+    <div class="wizard-step-indicator active" data-step-indicator="1">
+      <span class="step-number">1</span>
+      <span class="step-text"><strong>الهوية والعنوان</strong><small>بيانات المتجر العقارية</small></span>
+    </div>
+    <div class="wizard-line"></div>
+    <div class="wizard-step-indicator" data-step-indicator="2">
+      <span class="step-number">2</span>
+      <span class="step-text"><strong>الملكية والاستثمار</strong><small>المالك والمستثمر والسجل</small></span>
+    </div>
+    <div class="wizard-line"></div>
+    <div class="wizard-step-indicator" data-step-indicator="3">
+      <span class="step-number">3</span>
+      <span class="step-text"><strong>الوصف والإشارات</strong><small>النوع والإشارات والملاحظات</small></span>
+    </div>
+  </div>
+
+  <section class="card wizard-panel active" data-step="1">
+    <div class="card-head">
+      <div>
+        <h2>الخطوة 1: الهوية والعنوان</h2>
+        <p class="muted">حقول الهوية ثابتة بعد القيد — لا تُعدَّل إلا عبر تصحيح معتمد من المدير.</p>
+      </div>
+      <span class="badge info">إلزامي: رقم المتجر والعنوان</span>
+    </div>
+    <div class="card-body">
+      <div class="form-grid">
+        <div class="field">
+          <label for="store_number">رقم المتجر <span class="req">*</span></label>
+          <input id="store_number" name="store_number" type="text" value="{{ payload.get('store_number', '') }}" placeholder="مثال: 1007" inputmode="numeric" required>
+        </div>
+        <div class="field span-2">
+          <label for="address">العنوان التفصيلي <span class="req">*</span></label>
+          <input id="address" name="address" type="text" value="{{ payload.get('address', '') }}" placeholder="حلب - الحي - الشارع - البناء - الطابق" required>
+        </div>
+        <div class="field">
+          <label for="real_estate_area">المنطقة العقارية</label>
+          <input id="real_estate_area" name="real_estate_area" type="text" value="{{ payload.get('real_estate_area', '') }}">
+        </div>
+        <div class="field">
+          <label for="minutes_number">رقم المحضر</label>
+          <input id="minutes_number" name="minutes_number" type="text" value="{{ payload.get('minutes_number', '') }}">
+        </div>
+        <div class="field">
+          <label for="subdivision_number">رقم المقسم</label>
+          <input id="subdivision_number" name="subdivision_number" type="text" value="{{ payload.get('subdivision_number', '') }}">
+        </div>
+        <div class="field">
+          <label for="plot">القطعة</label>
+          <input id="plot" name="plot" type="text" value="{{ payload.get('plot', '') }}">
+        </div>
+        <div class="field">
+          <label for="neighborhood">الحي</label>
+          <input id="neighborhood" name="neighborhood" type="text" value="{{ payload.get('neighborhood', '') }}">
+        </div>
+        <div class="field">
+          <label for="street">الشارع</label>
+          <input id="street" name="street" type="text" value="{{ payload.get('street', '') }}">
+        </div>
+        <div class="field">
+          <label for="shop_number">رقم الحانوت</label>
+          <input id="shop_number" name="shop_number" type="text" value="{{ payload.get('shop_number', '') }}">
+        </div>
+        <div class="field">
+          <label for="building">البناء</label>
+          <input id="building" name="building" type="text" value="{{ payload.get('building', '') }}">
+        </div>
+        <div class="field">
+          <label for="doors">الأبواب</label>
+          <input id="doors" name="doors" type="text" value="{{ payload.get('doors', '') }}">
+        </div>
+        {% if can('override_partial_match') %}
+        <div class="field span-2" id="override-wrap">
+          <label for="override_reason">سبب تجاوز التطابق الجزئي</label>
+          <input id="override_reason" name="override_reason" type="text" value="{{ payload.get('override_reason', '') }}" placeholder="يُملأ فقط عند وجود تطابق جزئي">
+        </div>
+        {% endif %}
+      </div>
+      <div id="duplicate-result" class="check-result" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="card wizard-panel" data-step="2">
+    <div class="card-head">
+      <div>
+        <h2>الخطوة 2: الملكية والاستثمار</h2>
+        <p class="muted">بيانات المالك والمستثمر والسجل التجاري.</p>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="form-grid">
+        <div class="field">
+          <label for="owner">صاحب المتجر</label>
+          <textarea id="owner" name="owner" rows="2">{{ payload.get('owner', '') }}</textarea>
+        </div>
+        <div class="field">
+          <label for="owner_id_date">ثبوتية المالك وتاريخها</label>
+          <input id="owner_id_date" name="owner_id_date" type="text" value="{{ payload.get('owner_id_date', '') }}">
+        </div>
+        <div class="field">
+          <label for="investors">المستثمر</label>
+          <textarea id="investors" name="investors" rows="2">{{ payload.get('investors', '') }}</textarea>
+        </div>
+        <div class="field">
+          <label for="investors_id_date">ثبوتية المستثمر وتاريخها</label>
+          <input id="investors_id_date" name="investors_id_date" type="text" value="{{ payload.get('investors_id_date', '') }}">
+        </div>
+        <div class="field">
+          <label for="commercial_register_number">رقم السجل التجاري</label>
+          <input id="commercial_register_number" name="commercial_register_number" type="text" value="{{ payload.get('commercial_register_number', '') }}">
+        </div>
+        <div class="field">
+          <label for="commercial_register_date">تاريخ السجل التجاري</label>
+          <input id="commercial_register_date" name="commercial_register_date" type="text" value="{{ payload.get('commercial_register_date', '') }}" placeholder="YYYY-MM-DD">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card wizard-panel" data-step="3">
+    <div class="card-head">
+      <div>
+        <h2>الخطوة 3: الوصف والإشارات</h2>
+        <p class="muted">نوع المتجر والإشارات التحفظية والملاحظات.</p>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="form-grid">
+        <div class="field">
+          <label for="store_type">نوع المتجر</label>
+          <input id="store_type" name="store_type" type="text" list="store_types" value="{{ payload.get('store_type', 'متجر نهائي') }}">
+          <datalist id="store_types">
+            <option value="متجر نهائي">
+            <option value="يحتاج تدقيق">
+            <option value="غير محدد">
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="folder">مجلد</label>
+          <input id="folder" name="folder" type="text" value="{{ payload.get('folder', '') }}">
+        </div>
+        <div class="field">
+          <label for="store_date">تاريخه</label>
+          <input id="store_date" name="store_date" type="text" value="{{ payload.get('store_date', '') }}">
+        </div>
+        <div class="field">
+          <label for="governorate">المحافظة</label>
+          <input id="governorate" name="governorate" type="text" value="{{ payload.get('governorate', '') }}">
+        </div>
+        <div class="field">
+          <label for="insurance">التأمين</label>
+          <textarea id="insurance" name="insurance" rows="2">{{ payload.get('insurance', '') }}</textarea>
+        </div>
+        <div class="field">
+          <label for="benefit">الانتفاع</label>
+          <textarea id="benefit" name="benefit" rows="2">{{ payload.get('benefit', '') }}</textarea>
+        </div>
+        <div class="field">
+          <label for="seizure">الحجز</label>
+          <textarea id="seizure" name="seizure" rows="2">{{ payload.get('seizure', '') }}</textarea>
+        </div>
+        <div class="field">
+          <label for="other_flags">أخرى</label>
+          <textarea id="other_flags" name="other_flags" rows="2">{{ payload.get('other_flags', '') }}</textarea>
+        </div>
+        <div class="field">
+          <label for="lawsuit_indicators">إشارات الدعوى</label>
+          <textarea id="lawsuit_indicators" name="lawsuit_indicators" rows="2">{{ payload.get('lawsuit_indicators', '') }}</textarea>
+        </div>
+        <div class="field">
+          <label for="store_elements">عناصر المتجر</label>
+          <textarea id="store_elements" name="store_elements" rows="2">{{ payload.get('store_elements', '') }}</textarea>
+        </div>
+        <div class="field">
+          <label for="store_branches">فروع المتجر</label>
+          <textarea id="store_branches" name="store_branches" rows="2">{{ payload.get('store_branches', '') }}</textarea>
+        </div>
+        <div class="field">
+          <label for="managers_and_authorized">المديرون والمفوضون</label>
+          <textarea id="managers_and_authorized" name="managers_and_authorized" rows="2">{{ payload.get('managers_and_authorized', '') }}</textarea>
+        </div>
+        <div class="field span-2">
+          <label for="notes">الملاحظات</label>
+          <textarea id="notes" name="notes" rows="3">{{ payload.get('notes', '') }}</textarea>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wizard-nav">
+    <button type="button" class="btn btn-ghost" id="prev-step" disabled>
+      <svg class="icon"><use href="#i-chevron-right"/></svg> السابق
+    </button>
+    <div class="wizard-nav-spacer"></div>
+    <button type="button" class="btn btn-primary" id="next-step">
+      التالي <svg class="icon"><use href="#i-chevron-left"/></svg>
+    </button>
+    <button type="submit" class="btn btn-gold" id="submit-store" hidden>
+      <svg class="icon"><use href="#i-check"/></svg> حفظ المتجر
+    </button>
+    <a class="btn btn-ghost" href="{{ url_for('stores.index') }}">إلغاء</a>
+  </div>
+</form>
+{% endblock %}

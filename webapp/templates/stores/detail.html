@@ -1,0 +1,330 @@
+{% extends "base.html" %}
+{% macro detail_row(label, value, mono=False) %}
+<div class="detail-row">
+  <span class="detail-label">{{ label }}</span>
+  <span class="detail-value {{ 'mono' if mono else '' }}">{{ value if value not in (None, '') else '—' }}</span>
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="detail-hero">
+  <div class="detail-hero-main">
+    <div class="detail-number">
+      <span class="detail-number-label">متجر رقم</span>
+      <strong>{{ store.store_number }}</strong>
+    </div>
+    <div class="detail-hero-text">
+      <div class="detail-badges">
+        {% if store.is_active %}<span class="badge ok">نشط</span>{% else %}<span class="badge danger">مبطل</span>{% endif %}
+        {% if store.store_type %}<span class="badge info">{{ store.store_type }}</span>{% endif %}
+        {% if store.governorate %}<span class="badge muted">{{ store.governorate }}</span>{% endif %}
+      </div>
+      <h2>{{ store.address }}</h2>
+      <p class="muted">
+        أُضيف في {{ store.created_at[:16].replace('T', ' ') }} بواسطة {{ store.created_by_name or '—' }}
+        {% if not store.is_active and store.deactivated_at %} — أُبطل في {{ store.deactivated_at[:16].replace('T', ' ') }}{% endif %}
+      </p>
+    </div>
+  </div>
+  <div class="detail-actions">
+    <a class="btn btn-ghost" href="{{ url_for('stores.print_sheet', store_id=store.id) }}" target="_blank">
+      <svg class="icon"><use href="#i-print"/></svg> طباعة
+    </a>
+    {% if can('update_managed') and store.is_active %}
+    <button class="btn btn-ghost" type="button" data-open-modal="edit-modal">
+      <svg class="icon"><use href="#i-edit"/></svg> تحرير
+    </button>
+    <button class="btn btn-ghost" type="button" data-open-modal="flags-modal">
+      <svg class="icon"><use href="#i-flag"/></svg> الإشارات
+    </button>
+    {% endif %}
+    {% if can('request_correction') and store.is_active %}
+    <button class="btn btn-ghost" type="button" data-open-modal="correction-modal">
+      <svg class="icon"><use href="#i-clipboard"/></svg> طلب تصحيح
+    </button>
+    {% endif %}
+    {% if can('deactivate_store') and store.is_active %}
+    <button class="btn btn-danger-ghost" type="button" data-open-modal="deactivate-modal">
+      <svg class="icon"><use href="#i-x"/></svg> إبطال السجل
+    </button>
+    {% endif %}
+  </div>
+</div>
+
+{% if not store.is_active and store.deactivated_reason %}
+<div class="alert alert-danger">
+  <svg class="icon"><use href="#i-alert"/></svg>
+  <span>هذا السجل مبطل — السبب: {{ store.deactivated_reason }} {% if store.deactivated_by_name %}بواسطة {{ store.deactivated_by_name }}{% endif %}</span>
+</div>
+{% endif %}
+
+<div class="tabs" role="tablist">
+  <button class="tab active" type="button" data-tab="data" role="tab">بيانات المتجر</button>
+  <button class="tab" type="button" data-tab="timeline" role="tab">الخط الزمني <span class="tab-count">{{ timeline|length }}</span></button>
+  <button class="tab" type="button" data-tab="corrections" role="tab">طلبات التصحيح <span class="tab-count">{{ corrections|length }}</span></button>
+</div>
+
+<section class="tab-panel active" id="panel-data">
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-head"><h2>الهوية والعنوان</h2><span class="badge info">ثابتة</span></div>
+      <div class="card-body detail-list">
+        {% for field in identity_fields %}
+          {% if field != 'store_number' %}
+            {{ detail_row(field_labels[field], store.get(field)) }}
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>الملكية والاستثمار</h2></div>
+      <div class="card-body detail-list">
+        {% for field in ('owner', 'owner_id_date', 'investors', 'investors_id_date', 'commercial_register_number', 'commercial_register_date') %}
+          {{ detail_row(field_labels[field], store.get(field)) }}
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>الوصف والإدارة</h2></div>
+      <div class="card-body detail-list">
+        {% for field in ('folder', 'store_type', 'store_date', 'store_elements', 'store_branches', 'managers_and_authorized', 'governorate', 'notes') %}
+          {{ detail_row(field_labels[field], store.get(field)) }}
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>الإشارات التحفظية</h2>
+        {% if can('update_managed') and store.is_active %}
+        <button class="btn btn-ghost btn-sm" type="button" data-open-modal="flags-modal">تعديل الإشارات</button>
+        {% endif %}
+      </div>
+      <div class="card-body flag-list">
+        {% for field in flag_fields %}
+          <div class="flag-item {{ 'has-value' if store.get(field) else '' }}">
+            <span class="flag-label">{{ field_labels[field] }}</span>
+            <span class="flag-value">{{ store.get(field) or 'بدون إشارة' }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>بيانات السجل</h2></div>
+    <div class="card-body">
+      <div class="meta-grid">
+        <div><span>أُضيف بواسطة</span><strong>{{ store.created_by_name or '—' }}</strong></div>
+        <div><span>تاريخ الإضافة</span><strong>{{ store.created_at[:16].replace('T', ' ') }}</strong></div>
+        <div><span>آخر تحديث</span><strong>{{ store.updated_at[:16].replace('T', ' ') }}</strong></div>
+        <div><span>رقم الإصدار</span><strong>{{ store.row_version }}</strong></div>
+        <div><span>البصمة العقارية</span><strong class="mono small">{{ store.location_fingerprint or '—' }}</strong></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="tab-panel" id="panel-timeline">
+  <div class="card">
+    <div class="card-head">
+      <div><h2>الخط الزمني</h2><p class="muted">كل تغيير على هذا السجل بتوقيته وباسم الموظف</p></div>
+    </div>
+    <div class="card-body">
+      <div class="timeline">
+        {% for item in timeline %}
+          <div class="timeline-item">
+            <div class="timeline-dot {{ 'danger' if item.action in ('blocked_identity_edit', 'blocked_duplicate', 'deactivate') else '' }}"></div>
+            <div class="timeline-body">
+              <div class="timeline-top">
+                <strong>{{ item.employee_name or 'النظام' }}</strong>
+                <span class="badge {{ 'danger' if item.action in ('blocked_identity_edit','blocked_duplicate','deactivate','permission_denied') else 'info' }}">
+                  {{ action_labels.get(item.action, item.action) if action_labels is defined else item.action }}
+                </span>
+                <time>{{ item.occurred_at[:16].replace('T', ' ') }}</time>
+              </div>
+              {% if item.field %}
+                <p>
+                  الحقل: {{ field_labels.get(item.field, item.field) if field_labels is defined else item.field }}
+                  {% if item.old_value or item.new_value %}
+                    — من <span class="mono">{{ item.old_value or '—' }}</span> إلى <span class="mono">{{ item.new_value or '—' }}</span>
+                  {% endif %}
+                </p>
+              {% endif %}
+              {% if item.reason %}<p class="muted">السبب: {{ item.reason }}</p>{% endif %}
+            </div>
+          </div>
+        {% else %}
+          <div class="empty"><svg class="icon"><use href="#i-history"/></svg><p>لا توجد عمليات مسجّلة على هذا المتجر.</p></div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="tab-panel" id="panel-corrections">
+  <div class="card">
+    <div class="card-head">
+      <div><h2>طلبات التصحيح</h2><p class="muted">تصحيح حقول الهوية يخضع لاعتماد المدير</p></div>
+      {% if can('request_correction') and store.is_active %}
+      <button class="btn btn-primary btn-sm" type="button" data-open-modal="correction-modal">
+        <svg class="icon"><use href="#i-plus"/></svg> طلب جديد
+      </button>
+      {% endif %}
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>الحقل</th><th>القيمة الحالية</th><th>القيمة المقترحة</th><th>السبب</th><th>الحالة</th><th>التاريخ</th></tr></thead>
+        <tbody>
+        {% for req in corrections %}
+          <tr>
+            <td>{{ field_labels.get(req.field_name, req.field_name) }}</td>
+            <td class="cell-truncate">{{ req.old_value_snapshot or '—' }}</td>
+            <td class="cell-truncate">{{ req.proposed_value }}</td>
+            <td class="cell-truncate">{{ req.reason }}</td>
+            <td><span class="badge {{ 'warning' if req.status == 'pending' else ('ok' if req.status == 'approved' else 'danger') }}">
+              {{ 'قيد الانتظار' if req.status == 'pending' else ('معتمد' if req.status == 'approved' else 'مرفوض') }}
+            </span></td>
+            <td>{{ req.requested_at[:16].replace('T', ' ') }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6"><div class="empty"><p>لا توجد طلبات تصحيح لهذا المتجر.</p></div></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+{# ---------- نافذة التحرير ---------- #}
+<div class="modal-backdrop" id="edit-modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+    <div class="modal-head">
+      <div>
+        <h2 id="edit-title">تحرير الحقول المدارة</h2>
+        <p class="muted">حقول الهوية والعنوان لا تُعدَّل من هنا — فقط الحقول المدارة.</p>
+      </div>
+      <button class="icon-btn" type="button" data-close-modal aria-label="إغلاق"><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+    <form class="modal-body" id="edit-form" data-store-id="{{ store.id }}">
+      <input type="hidden" name="expected_row_version" value="{{ store.row_version }}">
+      <div class="form-grid">
+        {% for field in managed_fields %}
+          <div class="field {{ 'span-2' if field in ('notes', 'store_elements', 'managers_and_authorized') else '' }}">
+            <label for="edit-{{ field }}">{{ field_labels[field] }}</label>
+            {% if field in textarea_fields %}
+              <textarea id="edit-{{ field }}" name="{{ field }}" rows="2">{{ store.get(field) or '' }}</textarea>
+            {% else %}
+              <input id="edit-{{ field }}" name="{{ field }}" type="text" value="{{ store.get(field) or '' }}">
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </form>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" type="button" data-close-modal>إلغاء</button>
+      <button class="btn btn-primary" type="button" id="save-edit">
+        <svg class="icon"><use href="#i-check"/></svg> حفظ التغييرات
+      </button>
+    </div>
+  </div>
+</div>
+
+{# ---------- نافذة الإشارات ---------- #}
+<div class="modal-backdrop" id="flags-modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="flags-title">
+    <div class="modal-head">
+      <div>
+        <h2 id="flags-title">لوحة الإشارات</h2>
+        <p class="muted">الصيغة المقترحة: نوع الإشارة — الرقم — السنة — الجهة — التاريخ</p>
+      </div>
+      <button class="icon-btn" type="button" data-close-modal aria-label="إغلاق"><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+    <form class="modal-body" id="flags-form" data-store-id="{{ store.id }}">
+      <input type="hidden" name="expected_row_version" value="{{ store.row_version }}">
+      <div class="form-grid">
+        {% for field in flag_fields %}
+          <div class="field span-2">
+            <label for="flag-{{ field }}">{{ field_labels[field] }}</label>
+            <textarea id="flag-{{ field }}" name="{{ field }}" rows="2">{{ store.get(field) or '' }}</textarea>
+          </div>
+        {% endfor %}
+      </div>
+    </form>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" type="button" data-close-modal>إلغاء</button>
+      <button class="btn btn-primary" type="button" id="save-flags">
+        <svg class="icon"><use href="#i-flag"/></svg> حفظ الإشارات
+      </button>
+    </div>
+  </div>
+</div>
+
+{# ---------- نافذة طلب التصحيح ---------- #}
+<div class="modal-backdrop" id="correction-modal">
+  <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="correction-title">
+    <div class="modal-head">
+      <div>
+        <h2 id="correction-title">طلب تصحيح حقل هوية</h2>
+        <p class="muted">يُرسل الطلب إلى المدير للاعتماد قبل تطبيق التعديل.</p>
+      </div>
+      <button class="icon-btn" type="button" data-close-modal aria-label="إغلاق"><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+    <form class="modal-body" id="correction-form" data-store-id="{{ store.id }}">
+      <div class="field">
+        <label for="correction-field">الحقل</label>
+        <select id="correction-field" name="field_name">
+          {% for field in identity_fields if field != 'store_number' %}
+            <option value="{{ field }}" data-current="{{ store.get(field) or '' }}">{{ field_labels[field] }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="correction-current">القيمة الحالية</label>
+        <input id="correction-current" type="text" disabled value="">
+      </div>
+      <div class="field">
+        <label for="correction-value">القيمة المقترحة <span class="req">*</span></label>
+        <textarea id="correction-value" name="proposed_value" rows="2" required></textarea>
+      </div>
+      <div class="field">
+        <label for="correction-reason">سبب التصحيح <span class="req">*</span></label>
+        <textarea id="correction-reason" name="reason" rows="2" required></textarea>
+      </div>
+    </form>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" type="button" data-close-modal>إلغاء</button>
+      <button class="btn btn-primary" type="button" id="submit-correction">
+        <svg class="icon"><use href="#i-check"/></svg> إرسال الطلب
+      </button>
+    </div>
+  </div>
+</div>
+
+{# ---------- نافذة الإبطال ---------- #}
+<div class="modal-backdrop" id="deactivate-modal">
+  <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="deactivate-title">
+    <div class="modal-head">
+      <div>
+        <h2 id="deactivate-title">إبطال السجل</h2>
+        <p class="muted">لا يُحذف السجل نهائيًا — يُبطَل مع تسجيل السبب.</p>
+      </div>
+      <button class="icon-btn" type="button" data-close-modal aria-label="إغلاق"><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+    <form class="modal-body" id="deactivate-form" data-store-id="{{ store.id }}">
+      <div class="field">
+        <label for="deactivate-reason">سبب الإبطال <span class="req">*</span></label>
+        <textarea id="deactivate-reason" name="reason" rows="3" required></textarea>
+      </div>
+    </form>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" type="button" data-close-modal>إلغاء</button>
+      <button class="btn btn-danger" type="button" id="submit-deactivate">
+        <svg class="icon"><use href="#i-x"/></svg> تأكيد الإبطال
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}

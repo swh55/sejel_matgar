@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>صفحة غير موجودة</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="error-page">
+  <div class="error-card">
+    <div class="error-code">404</div>
+    <h1>الصفحة غير موجودة</h1>
+    <p>قد يكون الرابط قديمًا أو أن الصفحة نُقلت إلى مسار آخر.</p>
+    <a class="btn btn-primary" href="{{ url_for('dashboard.index') }}">العودة إلى الرئيسية</a>
+  </div>
+</body>
+</html>

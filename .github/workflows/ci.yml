@@ -14,11 +14,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install argon2-cffi openpyxl pytest
+          pip install -r requirements.txt
       - name: Run tests
         run: python -m pytest tests/ -q
       - name: Compile all sources
-        run: python -m compileall -q common admin_app user_app
+        run: python -m compileall -q common webapp installer

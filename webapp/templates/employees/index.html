@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="results-head">
+  <div>
+    <h2>الحسابات</h2>
+    <p class="muted">{{ employees|length }} موظفًا مسجلًا في النظام</p>
+  </div>
+  <button class="btn btn-gold" type="button" data-open-modal="employee-modal">
+    <svg class="icon"><use href="#i-plus"/></svg> إضافة موظف
+  </button>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="table table-hover">
+      <thead>
+        <tr>
+          <th>الموظف</th>
+          <th>اسم الدخول</th>
+          <th>الدور</th>
+          <th>الحالة</th>
+          <th>آخر دخول</th>
+          <th class="col-actions">إجراءات</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for emp in employees %}
+        <tr>
+          <td>
+            <div class="cell-person">
+              <div class="avatar avatar-sm">{{ emp.full_name[:1] }}</div>
+              <strong>{{ emp.full_name }}</strong>
+            </div>
+          </td>
+          <td class="mono">{{ emp.username }}</td>
+          <td><span class="badge info">{{ emp.role_label }}</span></td>
+          <td>
+            {% if not emp.is_active %}<span class="badge danger">معطّل</span>
+            {% elif emp.locked_until %}<span class="badge warning">مقفل</span>
+            {% else %}<span class="badge ok">نشط</span>{% endif %}
+          </td>
+          <td>{{ emp.last_login_at[:16].replace('T', ' ') if emp.last_login_at else '—' }}</td>
+          <td class="col-actions">
+            <div class="row-actions">
+              <button class="icon-btn" type="button" title="إعادة تعيين كلمة المرور"
+                      data-employee-action="reset-password" data-id="{{ emp.id }}" data-name="{{ emp.full_name }}">
+                <svg class="icon"><use href="#i-key"/></svg>
+              </button>
+              <button class="icon-btn" type="button" title="فرض تغيير كلمة المرور"
+                      data-employee-action="force-change" data-id="{{ emp.id }}" data-name="{{ emp.full_name }}">
+                <svg class="icon"><use href="#i-refresh"/></svg>
+              </button>
+              <button class="icon-btn" type="button" title="فتح القفل"
+                      data-employee-action="unlock" data-id="{{ emp.id }}" data-name="{{ emp.full_name }}">
+                <svg class="icon"><use href="#i-lock"/></svg>
+              </button>
+              <button class="icon-btn" type="button" title="النشاط"
+                      data-employee-activity="{{ emp.id }}" data-name="{{ emp.full_name }}">
+                <svg class="icon"><use href="#i-history"/></svg>
+              </button>
+              <button class="icon-btn {{ 'danger' if emp.is_active else 'ok' }}" type="button"
+                      title="{{ 'تعطيل الحساب' if emp.is_active else 'تفعيل الحساب' }}"
+                      data-employee-action="{{ 'deactivate' if emp.is_active else 'activate' }}"
+                      data-id="{{ emp.id }}" data-name="{{ emp.full_name }}">
+                <svg class="icon"><use href="{{ '#i-x' if emp.is_active else '#i-check' }}"/></svg>
+              </button>
+            </div>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6"><div class="empty"><svg class="icon"><use href="#i-users"/></svg><p>لا يوجد موظفون.</p></div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="employee-modal">
+  <div class="modal modal-sm" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div><h2>إضافة موظف</h2><p class="muted">اترك كلمة المرور فارغة لتوليد كلمة مؤقتة.</p></div>
+      <button class="icon-btn" type="button" data-close-modal><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+    <form class="modal-body" id="employee-form">
+      <div class="field">
+        <label for="emp-full-name">الاسم الثلاثي <span class="req">*</span></label>
+        <input id="emp-full-name" name="full_name" type="text" required>
+      </div>
+      <div class="field">
+        <label for="emp-username">اسم الدخول <span class="req">*</span></label>
+        <input id="emp-username" name="username" type="text" required minlength="3">
+      </div>
+      <div class="field">
+        <label for="emp-role">الدور <span class="req">*</span></label>
+        <select id="emp-role" name="role" required>
+          <option value="manager">مدير</option>
+          <option value="supervisor">مشرف</option>
+          <option value="entry" selected>موظف إدخال</option>
+          <option value="viewer">مطالعة فقط</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="emp-password">كلمة المرور (اختياري)</label>
+        <input id="emp-password" name="password" type="password" minlength="8">
+        <p class="hint">8 أحرف على الأقل وتحتوي حرفًا ورقمًا. إذا تُركت فارغة تولّد كلمة مؤقتة.</p>
+      </div>
+    </form>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" type="button" data-close-modal>إلغاء</button>
+      <button class="btn btn-primary" type="button" id="save-employee">حفظ</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="reset-modal">
+  <div class="modal modal-sm" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div><h2>إعادة تعيين كلمة المرور</h2><p class="muted" id="reset-target"></p></div>
+      <button class="icon-btn" type="button" data-close-modal><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+    <form class="modal-body" id="reset-form">
+      <input type="hidden" name="target_id" id="reset-id">
+      <div class="field">
+        <label for="reset-password">كلمة المرور الجديدة (اختياري)</label>
+        <input id="reset-password" name="new_password" type="password" minlength="8">
+        <p class="hint">اتركها فارغة لتوليد كلمة مؤقتة تُعرض مرة واحدة.</p>
+      </div>
+    </form>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" type="button" data-close-modal>إلغاء</button>
+      <button class="btn btn-primary" type="button" id="confirm-reset">تعيين</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="activity-modal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div><h2>نشاط الموظف</h2><p class="muted" id="activity-target"></p></div>
+      <button class="icon-btn" type="button" data-close-modal><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-body" id="activity-body"></div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" type="button" data-close-modal>إغلاق</button>
+    </div>
+  </div>
+</div>
+{% endblock %}

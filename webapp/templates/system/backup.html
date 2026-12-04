@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head">
+      <div><h2>إنشاء نسخة احتياطية</h2><p class="muted">نسخة متسقة من قاعدة البيانات تُحفظ في مجلد النسخ</p></div>
+      <svg class="icon icon-lg gold"><use href="#i-archive"/></svg>
+    </div>
+    <div class="card-body">
+      <form method="post" action="{{ url_for('system.create_backup') }}" class="backup-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="folder">مجلد الحفظ (اختياري)</label>
+          <input id="folder" name="folder" type="text" value="{{ folder }}" placeholder="اتركه فارغًا لاستخدام المجلد الافتراضي">
+          <p class="hint"><svg class="icon"><use href="#i-info"/></svg> يُنصح بحفظ النسخ على قرص خارجي أو مجلد منفصل عن الجهاز.</p>
+        </div>
+        <button class="btn btn-primary" type="submit">
+          <svg class="icon"><use href="#i-archive"/></svg> إنشاء نسخة الآن
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><div><h2>إرشادات الاستعادة</h2><p class="muted">كيف تعيد نسخة قديمة عند الحاجة</p></div></div>
+    <div class="card-body">
+      <ol class="steps-list">
+        <li>أوقف تشغيل الخادم من لوحة التحكم.</li>
+        <li>انسخ ملف النسخة الاحتياطية إلى مجلد قاعدة البيانات.</li>
+        <li>أعد تسميته إلى <span class="mono">sejel.db</span> بعد أخذ نسخة من الملف الحالي.</li>
+        <li>شغّل الخادم من جديد وتأكد من ظهور البيانات.</li>
+      </ol>
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-head"><div><h2>النسخ المتوفرة</h2><p class="muted">{{ files|length }} ملف نسخة في {{ folder }}</p></div></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>الملف</th><th>الحجم</th><th>تاريخ الإنشاء</th><th class="col-actions">تنزيل</th></tr></thead>
+      <tbody>
+      {% for file in files %}
+        <tr>
+          <td class="mono">{{ file.name }}</td>
+          <td>{{ (file.size / 1024) | round(0) | int }} KB</td>
+          <td>{{ file.modified }}</td>
+          <td class="col-actions">
+            <a class="icon-btn" href="{{ url_for('system.download', name=file.name) }}" title="تنزيل">
+              <svg class="icon"><use href="#i-download"/></svg>
+            </a>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4"><div class="empty"><svg class="icon"><use href="#i-archive"/></svg><p>لا توجد نسخ احتياطية بعد.</p></div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

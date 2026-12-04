@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "components/_pagination.html" import pagination %}
+{% block content %}
+<form class="filter-card" method="get" action="{{ url_for('audit.index') }}">
+  <div class="filter-grid">
+    <div class="field">
+      <label for="date_from">من تاريخ</label>
+      <input id="date_from" name="date_from" type="date" value="{{ filters.get('date_from', '') }}">
+    </div>
+    <div class="field">
+      <label for="date_to">إلى تاريخ</label>
+      <input id="date_to" name="date_to" type="date" value="{{ filters.get('date_to', '') }}">
+    </div>
+    <div class="field">
+      <label for="employee_name">اسم الموظف</label>
+      <input id="employee_name" name="employee_name" type="text" value="{{ filters.get('employee_name', '') }}">
+    </div>
+    <div class="field">
+      <label for="store_number">رقم المتجر</label>
+      <input id="store_number" name="store_number" type="text" value="{{ filters.get('store_number', '') }}">
+    </div>
+    <div class="field">
+      <label for="action">العملية</label>
+      <select id="action" name="action">
+        <option value="">كل العمليات</option>
+        {% for key, label in action_labels.items() %}
+          <option value="{{ key }}" {% if filters.get('action') == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="field">الحقل</label>
+      <select id="field" name="field">
+        <option value="">كل الحقول</option>
+        {% for key, label in field_labels.items() %}
+          <option value="{{ key }}" {% if filters.get('field') == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="filter-actions">
+    <button class="btn btn-primary" type="submit"><svg class="icon"><use href="#i-search"/></svg> تصفية</button>
+    <a class="btn btn-ghost" href="{{ url_for('audit.index') }}">إعادة تعيين</a>
+    <div class="filter-spacer"></div>
+    <div class="export-group">
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('audit.export', fmt='xlsx') }}{% if request.query_string %}?{{ request.query_string }}{% endif %}">
+        <svg class="icon"><use href="#i-download"/></svg> Excel
+      </a>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('audit.export', fmt='csv') }}{% if request.query_string %}?{{ request.query_string }}{% endif %}">
+        <svg class="icon"><use href="#i-file"/></svg> CSV
+      </a>
+    </div>
+  </div>
+</form>
+
+<div class="results-head">
+  <div>
+    <h2>سجل التغييرات</h2>
+    <p class="muted">{{ total }} عملية مسجّلة — لا يقبل السجل التعديل أو الحذف</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="table table-hover">
+      <thead>
+        <tr>
+          <th>الوقت</th>
+          <th>الموظف</th>
+          <th>العملية</th>
+          <th>رقم المتجر</th>
+          <th>الحقل</th>
+          <th>التغيير</th>
+          <th>السبب</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for item in items %}
+        <tr>
+          <td class="nowrap">{{ item.occurred_at[:16].replace('T', ' ') }}</td>
+          <td>{{ item.employee_name or 'النظام' }}</td>
+          <td>
+            <span class="badge {{ action_tones.get(item.action, 'info') if action_tones is defined else 'info' }}">
+              {{ action_labels.get(item.action, item.action) if action_labels is defined else item.action }}
+            </span>
+          </td>
+          <td>{{ item.store_number or '—' }}</td>
+          <td>{{ field_labels.get(item.field, item.field) if field_labels is defined and item.field else (item.field or '—') }}</td>
+          <td class="cell-truncate" title="من {{ item.old_value }} إلى {{ item.new_value }}">
+            {% if item.old_value or item.new_value %}
+              من <span class="mono">{{ item.old_value or '—' }}</span> إلى <span class="mono">{{ item.new_value or '—' }}</span>
+            {% else %}—{% endif %}
+          </td>
+          <td class="cell-truncate" title="{{ item.reason }}">{{ item.reason or '—' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7"><div class="empty"><svg class="icon"><use href="#i-history"/></svg><p>لا توجد عمليات مطابقة.</p></div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if items %}
+  <div class="table-foot">
+    <span class="muted">عرض {{ items|length }} من {{ total }}</span>
+    {{ pagination(page, pages, query_string, total, page_size) }}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

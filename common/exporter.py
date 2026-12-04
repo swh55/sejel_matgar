@@ -87,6 +87,19 @@ def build_stores_workbook(rows: list[dict]) -> bytes:
     return buffer.getvalue()
 
 
+def build_stores_csv(rows: list[dict]) -> bytes:
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow([label for _, label in STORE_EXPORT_COLUMNS])
+    for row in rows:
+        writer.writerow([
+            ("نشط" if row.get("is_active") else "مبطل") if field == "is_active"
+            else str(row.get(field, "") or "")
+            for field, _ in STORE_EXPORT_COLUMNS
+        ])
+    return ("\ufeff" + buffer.getvalue()).encode("utf-8")
+
+
 def build_audit_workbook(rows: list[dict]) -> bytes:
     wb = Workbook()
     ws = wb.active

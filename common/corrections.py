@@ -60,7 +60,11 @@ def create_request(svc, payload: dict) -> dict:
 def for_store(svc, store_id: int) -> dict:
     """طلبات التصحيح الخاصة بمتجر واحد — لصفحة المتجر."""
     rows = svc.db.query(
-        "SELECT * FROM correction_requests WHERE store_id = ? ORDER BY id DESC LIMIT 200",
+        """SELECT cr.*, e.full_name AS requested_by_name, r.full_name AS reviewed_by_name
+           FROM correction_requests cr
+           LEFT JOIN employees e ON e.id = cr.requested_by
+           LEFT JOIN employees r ON r.id = cr.reviewed_by
+           WHERE cr.store_id = ? ORDER BY cr.id DESC LIMIT 200""",
         (store_id,),
     )
     return {"items": rows}
@@ -69,7 +73,11 @@ def for_store(svc, store_id: int) -> dict:
 def list_requests(svc, status: str = "pending") -> dict:
     ensure(svc, "review_correction")
     rows = svc.db.query(
-        "SELECT * FROM correction_requests WHERE status = ? ORDER BY id DESC LIMIT 500",
+        """SELECT cr.*, e.full_name AS requested_by_name, r.full_name AS reviewed_by_name
+           FROM correction_requests cr
+           LEFT JOIN employees e ON e.id = cr.requested_by
+           LEFT JOIN employees r ON r.id = cr.reviewed_by
+           WHERE cr.status = ? ORDER BY cr.id DESC LIMIT 500""",
         (status,),
     )
     return {"items": rows}

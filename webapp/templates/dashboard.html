@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div class="hero-text">
+    <span class="eyebrow">لوحة التحكم</span>
+    <h2>أهلًا بك، {{ current_user['full_name'] }}</h2>
+    <p>{{ role_labels.get(current_user['role'], current_user['role']) }} — أمانة السجل التجاري بحلب. يمكنك البحث في السجل، إضافة متجر جديد، أو مراجعة طلبات التصحيح.</p>
+    <div class="hero-actions">
+      <a class="btn btn-gold" href="{{ url_for('stores.index') }}">
+        <svg class="icon"><use href="#i-search"/></svg> البحث في المتاجر
+      </a>
+      {% if can('create_store') %}
+      <a class="btn btn-outline-light" href="{{ url_for('stores.new') }}">
+        <svg class="icon"><use href="#i-plus"/></svg> إضافة متجر
+      </a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <svg viewBox="0 0 200 200" class="hero-svg">
+      <circle cx="100" cy="100" r="78" fill="none" stroke="rgba(201,162,39,.35)" stroke-width="1.5"/>
+      <circle cx="100" cy="100" r="56" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="1.5"/>
+      <path d="M100 44v112M44 100h112" stroke="rgba(255,255,255,.12)" stroke-width="1"/>
+      <rect x="72" y="72" width="56" height="56" rx="12" fill="rgba(201,162,39,.14)" stroke="rgba(201,162,39,.55)" stroke-width="1.5"/>
+      <text x="100" y="110" text-anchor="middle" font-family="Cairo, sans-serif" font-size="38" font-weight="700" fill="#c9a227">س</text>
+    </svg>
+  </div>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card tone-navy">
+    <div class="stat-icon"><svg class="icon"><use href="#i-store"/></svg></div>
+    <div class="stat-body">
+      <span class="stat-value">{{ summary.total_stores }}</span>
+      <span class="stat-label">إجمالي المتاجر</span>
+    </div>
+  </article>
+  <article class="stat-card tone-teal">
+    <div class="stat-icon"><svg class="icon"><use href="#i-check"/></svg></div>
+    <div class="stat-body">
+      <span class="stat-value">{{ summary.active_stores }}</span>
+      <span class="stat-label">متاجر نشطة</span>
+    </div>
+  </article>
+  <article class="stat-card tone-danger">
+    <div class="stat-icon"><svg class="icon"><use href="#i-x"/></svg></div>
+    <div class="stat-body">
+      <span class="stat-value">{{ summary.inactive_stores }}</span>
+      <span class="stat-label">سجلات مبطلة</span>
+    </div>
+  </article>
+  <article class="stat-card tone-gold">
+    <div class="stat-icon"><svg class="icon"><use href="#i-clipboard"/></svg></div>
+    <div class="stat-body">
+      <span class="stat-value">{{ summary.pending_corrections }}</span>
+      <span class="stat-label">طلبات تصحيح معلّقة</span>
+    </div>
+  </article>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>أحدث المتاجر</h2>
+        <p class="muted">آخر السجلات المضافة إلى الأمانة</p>
+      </div>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('stores.index') }}">عرض الكل</a>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr><th>رقم</th><th>العنوان</th><th>صاحب المتجر</th><th>الحالة</th></tr>
+        </thead>
+        <tbody>
+        {% for store in recent_stores %}
+          <tr>
+            <td><a class="table-link" href="{{ url_for('stores.detail', store_id=store.id) }}">{{ store.store_number }}</a></td>
+            <td class="cell-truncate" title="{{ store.address }}">{{ store.address }}</td>
+            <td>{{ store.owner or '—' }}</td>
+            <td>
+              {% if store.is_active %}<span class="badge ok">نشط</span>{% else %}<span class="badge danger">مبطل</span>{% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4"><div class="empty"><svg class="icon"><use href="#i-store"/></svg><p>لا توجد متاجر بعد.</p></div></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>آخر النشاطات</h2>
+        <p class="muted">أحدث العمليات المسجّلة في السجل</p>
+      </div>
+      {% if can('view_audit') %}<a class="btn btn-ghost btn-sm" href="{{ url_for('audit.index') }}">سجل التغييرات</a>{% endif %}
+    </div>
+    <div class="timeline">
+      {% for item in recent_audit %}
+        <div class="timeline-item">
+          <div class="timeline-dot"></div>
+          <div class="timeline-body">
+            <div class="timeline-top">
+              <strong>{{ item.employee_name or 'النظام' }}</strong>
+              <span class="badge {{ 'danger' if item.action in ('blocked_delete','blocked_identity_edit','blocked_duplicate','login_failed','permission_denied') else 'info' }}">
+                {{ action_labels.get(item.action, item.action) if action_labels is defined else item.action }}
+              </span>
+            </div>
+            <p>
+              {% if item.field %}{{ field_labels.get(item.field, item.field) if field_labels is defined else item.field }}: {% endif %}
+              {% if item.old_value or item.new_value %}
+                من <span class="mono">{{ item.old_value or '—' }}</span> إلى <span class="mono">{{ item.new_value or '—' }}</span>
+              {% else %}
+                {{ item.reason or '' }}
+              {% endif %}
+            </p>
+            <time>{{ item.occurred_at[:16].replace('T', ' ') }}</time>
+          </div>
+        </div>
+      {% else %}
+        <div class="empty"><svg class="icon"><use href="#i-history"/></svg><p>لا يوجد نشاط مسجّل بعد.</p></div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}
