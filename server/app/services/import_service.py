@@ -103,7 +103,7 @@ def _cell_str(value) -> str:
         return value.isoformat()
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
-    return str(value).strip()
+    return str(value)
 
 
 def _map_headers(headers: list[str]) -> tuple[dict[int, str], list[str]]:

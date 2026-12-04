@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPageSize, QTextDocument
 from PySide6.QtPrintSupport import QPrinter
 from PySide6.QtWidgets import (
+    QComboBox,
     QDialog,
     QFileDialog,
     QFormLayout,
@@ -70,6 +71,88 @@ def _value(store: dict, key: str) -> str:
     if value is None or value == "":
         return "—"
     return str(value)
+
+
+FLAG_FIELDS = [
+    ("insurance", "التأمين"),
+    ("benefit", "الانتفاع"),
+    ("seizure", "الحجز"),
+    ("other_flags", "أخرى"),
+    ("lawsuit_indicators", "إشارات الدعوى"),
+]
+
+
+class FlagsDialog(QDialog):
+    """لوحة سريعة لوضع أو تبديل أو رفع إشارة على المتجر."""
+
+    def __init__(self, client, store: dict, parent=None):
+        super().__init__(parent)
+        self.client = client
+        self.store = store
+        self.setWindowTitle(f"لوحة الإشارات — متجر رقم {store.get('store_number')}")
+        self.setMinimumWidth(620)
+        self.setLayoutDirection(Qt.RightToLeft)
+        layout = QVBoxLayout(self)
+
+        form = QFormLayout()
+        form.setLabelAlignment(Qt.AlignRight)
+        self.flag_type = QComboBox()
+        for field, label in FLAG_FIELDS:
+            self.flag_type.addItem(label, field)
+        self.value = QPlainTextEdit()
+        self.value.setMaximumHeight(100)
+        form.addRow("نوع الإشارة", self.flag_type)
+        form.addRow("نص الإشارة", self.value)
+        layout.addLayout(form)
+
+        hint = QLabel("الصيغة المقترحة: نوع الإشارة — الرقم — السنة — الجهة — التاريخ\nمثال: حجز تنفيذي — الأساس 123 لعام 2026 — محكمة حلب")
+        hint.setWordWrap(True)
+        hint.setObjectName("muted")
+        layout.addWidget(hint)
+
+        actions = QHBoxLayout()
+        lift_btn = QPushButton("رفع الإشارة")
+        lift_btn.clicked.connect(self._lift)
+        clear_btn = QPushButton("إزالة الإشارة")
+        clear_btn.clicked.connect(lambda: self.value.setPlainText(""))
+        save_btn = QPushButton("حفظ الإشارة")
+        save_btn.setObjectName("primary")
+        save_btn.clicked.connect(self._save)
+        cancel_btn = QPushButton("إلغاء")
+        cancel_btn.clicked.connect(self.reject)
+        for button in (lift_btn, clear_btn, save_btn, cancel_btn):
+            actions.addWidget(button)
+        layout.addLayout(actions)
+
+        self.flag_type.currentIndexChanged.connect(self._load_value)
+        self._load_value()
+
+    def _load_value(self) -> None:
+        field = self.flag_type.currentData()
+        self.value.setPlainText(str(self.store.get(field, "") or ""))
+
+    def _lift(self) -> None:
+        from datetime import date
+        self.value.setPlainText(f"مرفوعة بتاريخ {date.today().isoformat()}")
+
+    def _save(self) -> None:
+        field = self.flag_type.currentData()
+        new_value = self.value.toPlainText()
+        old_value = str(self.store.get(field, "") or "")
+        if new_value == old_value:
+            QMessageBox.information(self, "بدون تغيير", "لم تتغير قيمة الإشارة.")
+            return
+        try:
+            self.client.update_store(self.store["id"], {
+                "expected_row_version": self.store.get("row_version"),
+                field: new_value,
+                "reason": "تحديث من لوحة الإشارات",
+            })
+        except ApiError as exc:
+            error(self, exc)
+            return
+        QMessageBox.information(self, "تم الحفظ", "تم تحديث الإشارة وتسجيل العملية.")
+        self.accept()
 
 
 class StoreEditDialog(QDialog):
@@ -182,6 +265,8 @@ class StoreDetailsWindow(QDialog):
         self.edit_btn.clicked.connect(self.edit_store)
         self.correct_btn = QPushButton("طلب تصحيح عنوان")
         self.correct_btn.clicked.connect(self.request_correction)
+        self.flags_btn = QPushButton("لوحة الإشارات")
+        self.flags_btn.clicked.connect(self.open_flags)
         self.print_btn = QPushButton("طباعة / تصدير PDF")
         self.print_btn.clicked.connect(self.print_store)
         self.excel_btn = QPushButton("تصدير Excel")
@@ -192,7 +277,7 @@ class StoreDetailsWindow(QDialog):
         self.refresh_btn = QPushButton("تحديث")
         self.refresh_btn.clicked.connect(self.load)
         for button in (
-            self.edit_btn, self.correct_btn, self.print_btn,
+            self.edit_btn, self.flags_btn, self.correct_btn, self.print_btn,
             self.excel_btn, self.deactivate_btn, self.refresh_btn,
         ):
             buttons.addWidget(button)
@@ -200,6 +285,7 @@ class StoreDetailsWindow(QDialog):
 
         role = employee.get("role")
         self.edit_btn.setVisible(role in ("manager", "supervisor", "entry"))
+        self.flags_btn.setVisible(role in ("manager", "supervisor", "entry"))
         self.correct_btn.setVisible(role in ("manager", "supervisor", "entry"))
         self.deactivate_btn.setVisible(role == "manager")
 
@@ -314,6 +400,14 @@ class StoreDetailsWindow(QDialog):
             QMessageBox.warning(self, "غير مسموح", "لا يمكن تعديل سجل مبطل.")
             return
         dialog = StoreEditDialog(self.client, self.store, self)
+        if dialog.exec() == QDialog.Accepted:
+            self.load()
+
+    def open_flags(self) -> None:
+        if not self.store.get("is_active"):
+            QMessageBox.warning(self, "غير مسموح", "لا يمكن تعديل إشارات سجل مبطل.")
+            return
+        dialog = FlagsDialog(self.client, self.store, self)
         if dialog.exec() == QDialog.Accepted:
             self.load()
 

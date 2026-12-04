@@ -77,7 +77,7 @@ dist\SejelMatgar\SejelMatgar.exe
 1. شغّل `SejelMatgar.exe`.
 2. أدخل عنوان الخادم في شاشة الدخول، مثل `http://192.168.1.50:8000`.
 3. اضغط **اختبار الاتصال** ثم سجّل الدخول.
-4. يُحفظ عنوان الخادم في `client\config\client_config.json` بجانب التطبيق (أو في مجلد الإعدادات المحلي).
+4. عند تشغيل النسخة المبنية يُحفظ الإعداد في `%APPDATA%\SejelMatgar\client_config.json`، أما عند التشغيل من المصدر فيُحفظ في `client\config\client_config.json`.
 
 ## 5. ملاحظات البناء
 

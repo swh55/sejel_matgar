@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..api_client import ApiError
-from .widgets import PageNav, error, fill_table, make_table
+from .widgets import PageNav, add_column_toggles, error, fill_table, make_table
 
 ACTIONS = [
     ("", "كل العمليات"),
@@ -110,6 +110,7 @@ class AuditWindow(QWidget):
             "الوقت", "الموظف", "العملية", "رقم المتجر", "الحقل",
             "القيمة قبل", "القيمة بعد", "السبب", "IP",
         ])
+        self.columns_btn = add_column_toggles(self.table, buttons)
         layout.addWidget(self.table, 1)
         self.nav = PageNav(self, on_change=self.search)
         layout.addWidget(self.nav)

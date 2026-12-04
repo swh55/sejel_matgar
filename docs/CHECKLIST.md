@@ -49,7 +49,7 @@
 - [x] تعليمات Windows 11 وNSSM/Task Scheduler.
 - [x] تعليمات بناء العميل بـ PyInstaller.
 - [x] README عربي وأدلة استخدام وإدارة.
-- [x] الاختبارات تنجح: `python -m pytest tests/ -q`.
+- [x] الاختبارات تنجح: `python -m pytest tests/ -q` (51 اختبارًا).
 - [x] المشروع مرفوع إلى GitHub على الفرع `feat/store-desktop-sqlite-lan`.
 
 ## هـ. قبل التشغيل الرسمي (يجب تنفيذها على الأرض)

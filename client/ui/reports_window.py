@@ -6,7 +6,9 @@ from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
     QGroupBox,
+    QHBoxLayout,
     QLabel,
+    QLineEdit,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -31,6 +33,20 @@ class ReportsWindow(QWidget):
         refresh_btn.clicked.connect(self.refresh)
         toolbar.addWidget(refresh_btn)
         layout.addLayout(toolbar)
+
+        period = QHBoxLayout()
+        self.date_from = QLineEdit()
+        self.date_from.setPlaceholderText("من تاريخ YYYY-MM-DD")
+        self.date_to = QLineEdit()
+        self.date_to.setPlaceholderText("إلى تاريخ YYYY-MM-DD")
+        created_btn = QPushButton("المتاجر المستحدثة خلال الفترة")
+        created_btn.clicked.connect(self.created_in_period)
+        self.created_label = QLabel("")
+        period.addWidget(self.date_from)
+        period.addWidget(self.date_to)
+        period.addWidget(created_btn)
+        period.addWidget(self.created_label, 1)
+        layout.addLayout(period)
 
         self.cards: dict[str, QLabel] = {}
         grid = QGridLayout()
@@ -81,6 +97,18 @@ class ReportsWindow(QWidget):
         self.rejected_table = make_table(["الوقت", "الموظف", "العملية", "السبب"])
         rejected_layout.addWidget(self.rejected_table)
         layout.addWidget(rejected_box, 1)
+
+    def created_in_period(self) -> None:
+        if not self.date_from.text().strip() or not self.date_to.text().strip():
+            from .widgets import warning
+            warning(self, "تحقق", "أدخل تاريخي البداية والنهاية.")
+            return
+        try:
+            result = self.client.report_created(self.date_from.text().strip(), self.date_to.text().strip())
+        except ApiError as exc:
+            error(self, exc)
+            return
+        self.created_label.setText(f"عدد المتاجر المستحدثة: {result.get('count', 0)}")
 
     def refresh(self) -> None:
         try:

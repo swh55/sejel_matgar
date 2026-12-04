@@ -197,6 +197,9 @@ class ApiClient:
     def report_summary(self) -> dict:
         return self._request("GET", "/api/reports/summary").json()
 
+    def report_created(self, date_from: str, date_to: str) -> dict:
+        return self._request("GET", "/api/reports/created", params={"date_from": date_from, "date_to": date_to}).json()
+
     def report_employee_activity(self) -> dict:
         return self._request("GET", "/api/reports/employee-activity").json()
 

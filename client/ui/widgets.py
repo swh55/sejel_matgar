@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QMessageBox,
     QPushButton,
     QTableWidget,
@@ -113,3 +114,18 @@ class FormRow:
     @staticmethod
     def add(layout, label: str, widget, span: int = 1) -> None:
         layout.addRow(label, widget)
+
+
+def add_column_toggles(table: QTableWidget, layout, text: str = "الأعمدة") -> QPushButton:
+    """زر قائمة لعرض/إخفاء أعمدة الجدول."""
+    button = QPushButton(text)
+    menu = QMenu(button)
+    for column in range(table.columnCount()):
+        header = table.horizontalHeaderItem(column)
+        action = menu.addAction(header.text() if header else f"عمود {column + 1}")
+        action.setCheckable(True)
+        action.setChecked(not table.isColumnHidden(column))
+        action.toggled.connect(lambda checked, col=column: table.setColumnHidden(col, not checked))
+    button.setMenu(menu)
+    layout.addWidget(button)
+    return button

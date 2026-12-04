@@ -131,9 +131,11 @@ class OwnershipPage(QWizardPage):
         layout = QVBoxLayout(self)
         form = QFormLayout()
         form.setLabelAlignment(Qt.AlignRight)
-        self.owner = QLineEdit()
+        self.owner = QTextEdit()
+        self.owner.setMaximumHeight(60)
         self.owner_id_date = QLineEdit()
-        self.investors = QLineEdit()
+        self.investors = QTextEdit()
+        self.investors.setMaximumHeight(60)
         self.investors_id_date = QLineEdit()
         self.cr_number = QLineEdit()
         self.cr_date = QLineEdit()
@@ -232,9 +234,9 @@ class StoreWizard(QWizard):
     def payload(self) -> dict:
         data = self.page1_data()
         data.update({
-            "owner": self.page2.owner.text(),
+            "owner": self.page2.owner.toPlainText(),
             "owner_id_date": self.page2.owner_id_date.text(),
-            "investors": self.page2.investors.text(),
+            "investors": self.page2.investors.toPlainText(),
             "investors_id_date": self.page2.investors_id_date.text(),
             "commercial_register_number": self.page2.cr_number.text(),
             "commercial_register_date": self.page2.cr_date.text(),

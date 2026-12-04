@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..api_client import ApiError
-from .widgets import PageNav, error, fill_table, make_table
+from .widgets import PageNav, add_column_toggles, error, fill_table, make_table
 
 HEADERS = [
     ("store_number", "رقم المتجر"),
@@ -133,6 +133,7 @@ class SearchWindow(QWidget):
         layout.addWidget(self.fuzzy_label)
 
         self.table = make_table([label for _, label in HEADERS], stretch_last=True)
+        self.columns_btn = add_column_toggles(self.table, buttons)
         self.table.horizontalHeader().sectionClicked.connect(self._sort_clicked)
         self.table.doubleClicked.connect(self._open_selected)
         layout.addWidget(self.table, 1)
