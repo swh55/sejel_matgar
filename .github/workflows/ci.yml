@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, feat/store-desktop-sqlite-lan ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  server-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install server dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-server.txt
+      - name: Run tests
+        run: python -m pytest tests/ -q
+      - name: Compile client sources
+        run: python -m compileall -q client
+      - name: Check SQL files load
+        run: |
+          python - <<'PY'
+          import sqlite3, tempfile, os
+          from pathlib import Path
+          path = Path(tempfile.mkdtemp()) / 'ci.db'
+          conn = sqlite3.connect(path)
+          for name in ('schema.sql', 'indexes.sql', 'triggers.sql', 'seed.sql'):
+              conn.executescript(Path('database', name).read_text(encoding='utf-8'))
+          conn.commit()
+          assert conn.execute('select count(*) from stores').fetchone()[0] == 3
+          assert conn.execute('select count(*) from employees').fetchone()[0] == 4
+          print('SQL schema OK')
+          PY
