@@ -1,0 +1,3 @@
+# متطلبات بناء ملفات EXE على Windows (تستخدمها GitHub Actions تلقائيًا)
+-r requirements.txt
+pyinstaller>=6.6,<7

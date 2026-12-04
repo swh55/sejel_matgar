@@ -18,6 +18,12 @@ def main() -> int:
     app = create_app("نظام سجل المتجر — تطبيق الإدارة")
     login = LoginWindow("admin")
 
+    if "--smoke" in sys.argv:
+        # اختبار بدء التشغيل الآلي (GitHub Actions): يتحقق من أن الملف التنفيذي
+        # يحمّل Qt والواجهات بنجاح ثم يخرج دون فتح نافذة.
+        login.close()
+        return 0
+
     def open_window(service, result):
         window = AdminWindow(service, result)
         window.logged_out.connect(login.show)
