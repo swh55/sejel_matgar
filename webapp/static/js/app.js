@@ -4,7 +4,18 @@
 
   var CSRF = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
 
-  /* ------------------------------------------------------------------ API */
+  /* ------------------------------------------------------------------ أدوات */
+  function normalize(text) {
+    return String(text || "")
+      .toLowerCase()
+      .replace(/[\u064B-\u0652]/g, "")
+      .replace(/[أإآ]/g, "ا")
+      .replace(/ة/g, "ه")
+      .replace(/ى/g, "ي")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
   function api(url, options) {
     options = options || {};
     var init = {
@@ -27,40 +38,82 @@
     });
   }
 
-  /* --------------------------------------------------------------- Toasts */
+  /* --------------------------------------------------------------- التنبيهات */
   function toast(message, kind) {
     var root = document.getElementById("toast-root");
     if (!root) return;
     var el = document.createElement("div");
     el.className = "toast " + (kind || "success");
     var icon = kind === "error" ? "#i-alert" : "#i-check";
-    el.innerHTML = '<svg class="icon"><use href="' + icon + '"/></svg><span></span>';
+    el.innerHTML =
+      '<svg class="icon"><use href="' + icon + '"/></svg><span></span>' +
+      '<button class="toast-close" type="button" aria-label="إغلاق">' +
+      '<svg class="icon"><use href="#i-x"/></svg></button>';
     el.querySelector("span").textContent = message;
+    el.querySelector(".toast-close").addEventListener("click", function () { el.remove(); });
     root.appendChild(el);
     setTimeout(function () {
       el.style.opacity = "0";
       el.style.transform = "translateY(6px)";
       el.style.transition = "opacity .25s, transform .25s";
       setTimeout(function () { el.remove(); }, 260);
-    }, 4200);
+    }, 4600);
   }
 
-  /* -------------------------------------------------------------- Sidebar */
+  /* ----------------------------------------------------------------- المظهر */
+  function applyTheme(theme, persist) {
+    document.documentElement.setAttribute("data-theme", theme);
+    if (persist) {
+      try { localStorage.setItem("sejel-theme", theme); } catch (e) {}
+    }
+    var use = document.getElementById("theme-icon");
+    if (use) use.setAttribute("href", theme === "dark" ? "#i-sun" : "#i-moon");
+  }
+  applyTheme(document.documentElement.getAttribute("data-theme") || "light", false);
+  document.querySelectorAll("[data-theme-toggle]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      applyTheme(next, true);
+    });
+  });
+
+  /* ------------------------------------------------------------ قائمة المستخدم */
+  var userMenu = document.getElementById("user-menu");
+  if (userMenu) {
+    var userBtn = userMenu.querySelector("[data-user-menu]");
+    userBtn.addEventListener("click", function (event) {
+      event.stopPropagation();
+      var open = userMenu.classList.toggle("open");
+      userBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    document.addEventListener("click", function (event) {
+      if (!userMenu.contains(event.target)) {
+        userMenu.classList.remove("open");
+        userBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
+  /* ----------------------------------------------------------------- القائمة */
   document.querySelectorAll("[data-toggle-sidebar]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       document.body.classList.toggle("sidebar-open");
     });
   });
   document.addEventListener("click", function (event) {
-    if (document.body.classList.contains("sidebar-open") && !event.target.closest("#sidebar")) {
+    if (document.body.classList.contains("sidebar-open") && !event.target.closest("#sidebar") && !event.target.closest("[data-toggle-sidebar]")) {
       document.body.classList.remove("sidebar-open");
     }
   });
 
-  /* --------------------------------------------------------------- Modals */
+  /* ---------------------------------------------------------------- النوافذ */
   function openModal(id) {
     var modal = document.getElementById(id);
-    if (modal) modal.classList.add("open");
+    if (modal) {
+      modal.classList.add("open");
+      var first = modal.querySelector("input, select, textarea, button:not([data-close-modal])");
+      if (first) setTimeout(function () { first.focus(); }, 60);
+    }
   }
   function closeModal(el) {
     var backdrop = el.closest(".modal-backdrop");
@@ -77,13 +130,8 @@
       if (event.target === backdrop) backdrop.classList.remove("open");
     });
   });
-  document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape") {
-      document.querySelectorAll(".modal-backdrop.open").forEach(function (b) { b.classList.remove("open"); });
-    }
-  });
 
-  /* ----------------------------------------------------------------- Tabs */
+  /* ------------------------------------------------------------------ التبويبات */
   document.querySelectorAll("[data-tab]").forEach(function (tab) {
     tab.addEventListener("click", function () {
       document.querySelectorAll("[data-tab]").forEach(function (t) { t.classList.remove("active"); });
@@ -94,7 +142,165 @@
     });
   });
 
-  /* ------------------------------------------------------- Store wizard */
+  /* -------------------------------------------------------- إظهار كلمة المرور */
+  document.querySelectorAll("[data-password-toggle]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var input = btn.parentElement.querySelector("input");
+      if (!input) return;
+      var show = input.type === "password";
+      input.type = show ? "text" : "password";
+      btn.querySelector("use").setAttribute("href", show ? "#i-eye-off" : "#i-eye");
+      btn.setAttribute("aria-label", show ? "إخفاء كلمة المرور" : "إظهار كلمة المرور");
+    });
+  });
+
+  /* ------------------------------------------------------ التصفية المتقدمة */
+  var filterToggle = document.querySelector("[data-filter-toggle]");
+  var filterPanel = filterToggle ? document.getElementById(filterToggle.getAttribute("aria-controls") || "filter-advanced") : null;
+  if (filterToggle && filterPanel) {
+    var updateFilterCount = function () {
+      var count = 0;
+      filterPanel.querySelectorAll("input, select").forEach(function (field) {
+        if (field.type === "hidden" || field.disabled) return;
+        if (String(field.value || "").trim() !== "") count += 1;
+      });
+      var badge = document.getElementById("filter-count");
+      if (badge) {
+        badge.textContent = count;
+        badge.hidden = count === 0;
+      }
+      filterToggle.setAttribute("aria-expanded", filterPanel.hidden ? "false" : "true");
+    };
+    filterToggle.addEventListener("click", function () {
+      filterPanel.hidden = !filterPanel.hidden;
+      updateFilterCount();
+      var label = filterToggle.querySelector("span");
+      if (label) label.textContent = filterPanel.hidden ? "تصفية متقدمة" : "إخفاء التصفية";
+    });
+    filterPanel.addEventListener("change", updateFilterCount);
+    filterPanel.addEventListener("input", updateFilterCount);
+    updateFilterCount();
+  }
+
+  /* --------------------------------------------------------- النقر على السطر */
+  document.querySelectorAll("tr[data-href]").forEach(function (row) {
+    row.tabIndex = 0;
+    row.addEventListener("click", function (event) {
+      if (event.target.closest("a, button, input, select, textarea")) return;
+      window.location = row.getAttribute("data-href");
+    });
+    row.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" || event.key === " ") {
+        if (event.target.closest("a, button, input, select, textarea")) return;
+        event.preventDefault();
+        window.location = row.getAttribute("data-href");
+      }
+    });
+  });
+
+  /* ------------------------------------------------------------ لوحة الأوامر */
+  var cmdk = document.getElementById("cmdk");
+  var cmdkInput = document.getElementById("cmdk-input");
+  var cmdkList = document.getElementById("cmdk-list");
+  if (cmdk && cmdkInput && cmdkList) {
+    var items = Array.prototype.slice.call(cmdkList.querySelectorAll(".cmdk-item"));
+    var groups = Array.prototype.slice.call(cmdkList.querySelectorAll(".cmdk-group"));
+    var activeIndex = -1;
+
+    var quick = document.createElement("a");
+    quick.className = "cmdk-item";
+    quick.id = "cmdk-quick";
+    quick.hidden = true;
+    quick.innerHTML = '<svg class="icon"><use href="#i-store"/></svg><span></span>';
+    cmdkList.insertBefore(quick, cmdkList.firstChild);
+
+    var setActive = function (index) {
+      var visible = items.filter(function (item) { return !item.hidden; });
+      if (!visible.length) { activeIndex = -1; return; }
+      activeIndex = (index + visible.length) % visible.length;
+      items.forEach(function (item) { item.classList.remove("active"); });
+      var current = visible[activeIndex];
+      current.classList.add("active");
+      if (current.scrollIntoView) current.scrollIntoView({ block: "nearest" });
+    };
+
+    var filterCmdk = function (query) {
+      var q = normalize(query);
+      items.forEach(function (item) {
+        var haystack = normalize((item.getAttribute("data-search") || "") + " " + item.textContent);
+        item.hidden = q !== "" && haystack.indexOf(q) === -1;
+        item.classList.remove("active");
+      });
+      groups.forEach(function (group) {
+        var next = group.nextElementSibling;
+        var hasVisible = false;
+        while (next && !next.classList.contains("cmdk-group")) {
+          if (next.classList.contains("cmdk-item") && !next.hidden) hasVisible = true;
+          next = next.nextElementSibling;
+        }
+        group.hidden = !hasVisible;
+      });
+      var numeric = /^[\d٠-٩]+$/.test(String(query).trim());
+      quick.hidden = !numeric;
+      if (numeric) {
+        var digits = String(query).trim().replace(/[٠-٩]/g, function (d) {
+          return String("٠١٢٣٤٥٦٧٨٩".indexOf(d));
+        });
+        quick.querySelector("span").textContent = "البحث عن المتجر رقم " + digits;
+        quick.setAttribute("href", "/stores?store_number=" + digits);
+      }
+      var visible = items.filter(function (item) { return !item.hidden; });
+      if (!numeric && visible.length) {
+        setActive(0);
+      } else {
+        activeIndex = -1;
+      }
+    };
+
+    var openCmdk = function () {
+      cmdk.classList.add("open");
+      cmdk.setAttribute("aria-hidden", "false");
+      cmdkInput.value = "";
+      filterCmdk("");
+      setTimeout(function () { cmdkInput.focus(); }, 30);
+    };
+    var closeCmdk = function () {
+      cmdk.classList.remove("open");
+      cmdk.setAttribute("aria-hidden", "true");
+    };
+
+    document.querySelectorAll("[data-cmdk-open]").forEach(function (btn) {
+      btn.addEventListener("click", openCmdk);
+    });
+    cmdk.addEventListener("click", function (event) {
+      if (event.target === cmdk) closeCmdk();
+    });
+    cmdkInput.addEventListener("input", function () { filterCmdk(cmdkInput.value); });
+    cmdkInput.addEventListener("keydown", function (event) {
+      if (event.key === "ArrowDown") { event.preventDefault(); setActive(activeIndex + 1); }
+      else if (event.key === "ArrowUp") { event.preventDefault(); setActive(activeIndex - 1); }
+      else if (event.key === "Enter") {
+        event.preventDefault();
+        var current = items.filter(function (item) { return !item.hidden; })[activeIndex];
+        if (current) window.location = current.getAttribute("href");
+        else if (!quick.hidden) window.location = quick.getAttribute("href");
+      } else if (event.key === "Escape") {
+        closeCmdk();
+      }
+    });
+    document.addEventListener("keydown", function (event) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        if (cmdk.classList.contains("open")) closeCmdk(); else openCmdk();
+      }
+      if (event.key === "Escape") {
+        closeCmdk();
+        if (userMenu) userMenu.classList.remove("open");
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------- معالج المتجر */
   var wizard = document.getElementById("store-form");
   if (wizard) {
     var currentStep = 1;
@@ -104,7 +310,7 @@
     var prevBtn = document.getElementById("prev-step");
     var submitBtn = document.getElementById("submit-store");
 
-    function showStep(n) {
+    var showStep = function (n) {
       currentStep = n;
       panels.forEach(function (p) {
         p.classList.toggle("active", parseInt(p.getAttribute("data-step"), 10) === n);
@@ -118,15 +324,15 @@
       if (nextBtn) nextBtn.hidden = n === 3;
       if (submitBtn) submitBtn.hidden = n !== 3;
       window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+    };
 
-    function formObject() {
+    var formObject = function () {
       var data = {};
       new FormData(wizard).forEach(function (value, key) { data[key] = value; });
       return data;
-    }
+    };
 
-    function renderCheck(check) {
+    var renderCheck = function (check) {
       var box = document.getElementById("duplicate-result");
       if (!box) return;
       box.innerHTML = "";
@@ -148,7 +354,7 @@
       (check.name_warnings || []).forEach(function (w) {
         box.innerHTML += '<div class="alert alert-warning"><svg class="icon"><use href="#i-info"/></svg><span>' + w.message + "</span></div>";
       });
-    }
+    };
 
     if (nextBtn) {
       nextBtn.addEventListener("click", function () {
@@ -157,8 +363,7 @@
           var address = wizard.querySelector('[name="address"]');
           if (!number.value.trim()) { toast("رقم المتجر إلزامي.", "error"); number.focus(); return; }
           if (!address.value.trim()) { toast("العنوان إلزامي.", "error"); address.focus(); return; }
-          var payload = formObject();
-          api("/api/stores/duplicate-check", { body: payload }).then(function (data) {
+          api("/api/stores/duplicate-check", { body: formObject() }).then(function (data) {
             renderCheck(data.check);
             var check = data.check;
             if (check.exact_number || check.exact_fingerprint) return;
@@ -186,7 +391,7 @@
     if (prevBtn) prevBtn.addEventListener("click", function () { if (currentStep > 1) showStep(currentStep - 1); });
   }
 
-  /* ------------------------------------------------------ Store actions */
+  /* ------------------------------------------------------------- إجراءات المتجر */
   var editForm = document.getElementById("edit-form");
   var saveEdit = document.getElementById("save-edit");
   if (saveEdit && editForm) {
@@ -251,7 +456,7 @@
     });
   }
 
-  /* ------------------------------------------------------ Employees */
+  /* ------------------------------------------------------------------ الموظفون */
   var employeeForm = document.getElementById("employee-form");
   var saveEmployee = document.getElementById("save-employee");
   if (saveEmployee && employeeForm) {
@@ -337,7 +542,7 @@
     });
   });
 
-  /* ------------------------------------------------------ Corrections */
+  /* ------------------------------------------------------------------ التصحيحات */
   var reviewForm = document.getElementById("review-form");
   var confirmReview = document.getElementById("confirm-review");
   if (confirmReview && reviewForm) {
@@ -372,7 +577,7 @@
     });
   }
 
-  /* ------------------------------------------------------ Upload label */
+  /* ------------------------------------------------------------- رفع الملفات */
   var fileInput = document.getElementById("import-file");
   if (fileInput) {
     fileInput.addEventListener("change", function () {
@@ -381,4 +586,16 @@
       if (strong) strong.textContent = fileInput.files.length ? fileInput.files[0].name : "اختر ملف Excel";
     });
   }
+
+  /* --------------------------------------------------------- اختصارات عامة */
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      var tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+        event.preventDefault();
+        var cmdkBtn = document.querySelector("[data-cmdk-open]");
+        if (cmdkBtn) cmdkBtn.click();
+      }
+    }
+  });
 })();

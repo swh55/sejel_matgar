@@ -22,7 +22,7 @@ from common.service import Service
 from .deps import generate_csrf, get_db, wants_json
 from .settings import load_settings
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 
 
 def create_app(overrides: dict | None = None, testing: bool = False) -> Flask:

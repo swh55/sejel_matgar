@@ -35,8 +35,8 @@
       </thead>
       <tbody>
       {% for req in items %}
-        <tr>
-          <td><a class="table-link strong" href="{{ url_for('stores.detail', store_id=req.store_id) }}">{{ req.store_number }}</a></td>
+        <tr data-href="{{ url_for('stores.detail', store_id=req.store_id) }}">
+          <td><span class="table-link">{{ req.store_number }}</span></td>
           <td>{{ field_labels.get(req.field_name, req.field_name) if field_labels is defined else req.field_name }}</td>
           <td class="cell-truncate" title="{{ req.old_value_snapshot }}">{{ req.old_value_snapshot or '—' }}</td>
           <td class="cell-truncate" title="{{ req.proposed_value }}">{{ req.proposed_value }}</td>

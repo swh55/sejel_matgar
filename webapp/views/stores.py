@@ -51,6 +51,11 @@ def index():
     filters.setdefault("sort_by", "store_number")
     filters.setdefault("sort_dir", "asc")
     result = service.search_stores(filters)
+    from urllib.parse import urlencode
+
+    base_query_string = urlencode({
+        k: v for k, v in filters.items() if k not in ("page", "sort_by", "sort_dir")
+    })
     return render_template(
         "stores/index.html",
         page_title="المتاجر",
@@ -65,6 +70,7 @@ def index():
         field_labels=FIELD_LABELS,
         flag_fields=FLAG_FIELDS,
         query_string=_query_string(filters),
+        base_query_string=base_query_string,
     )
 
 

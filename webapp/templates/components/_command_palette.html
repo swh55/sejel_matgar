@@ -1,0 +1,59 @@
+<div class="cmdk-backdrop" id="cmdk" aria-hidden="true">
+  <div class="cmdk-panel" role="dialog" aria-modal="true" aria-label="البحث السريع">
+    <div class="cmdk-input-wrap">
+      <svg class="icon"><use href="#i-search"/></svg>
+      <input class="cmdk-input" id="cmdk-input" type="text" placeholder="ابحث عن صفحة أو رقم متجر…" autocomplete="off" aria-label="البحث السريع">
+      <span class="cmdk-hint">ESC</span>
+    </div>
+    <div class="cmdk-list" id="cmdk-list">
+      <div class="cmdk-group">التنقل</div>
+      <a class="cmdk-item" href="{{ url_for('dashboard.index') }}" data-search="الرئيسية لوحة التحكم dashboard home">
+        <svg class="icon"><use href="#i-grid"/></svg><span>الرئيسية</span>
+      </a>
+      <a class="cmdk-item" href="{{ url_for('stores.index') }}" data-search="المتاجر بحث سجل stores search">
+        <svg class="icon"><use href="#i-store"/></svg><span>المتاجر</span>
+      </a>
+      {% if can('create_store') %}
+      <a class="cmdk-item" href="{{ url_for('stores.new') }}" data-search="إضافة متجر جديد add store">
+        <svg class="icon"><use href="#i-plus"/></svg><span>إضافة متجر</span>
+      </a>
+      {% endif %}
+      {% if can('review_correction') %}
+      <a class="cmdk-item" href="{{ url_for('corrections.index') }}" data-search="طلبات التصحيح اعتماد corrections">
+        <svg class="icon"><use href="#i-clipboard"/></svg><span>طلبات التصحيح</span>
+      </a>
+      {% endif %}
+      {% if can('view_reports') %}
+      <a class="cmdk-item" href="{{ url_for('reports.index') }}" data-search="التقارير احصائيات reports">
+        <svg class="icon"><use href="#i-chart"/></svg><span>التقارير</span>
+      </a>
+      {% endif %}
+      {% if can('manage_employees') %}
+      <a class="cmdk-item" href="{{ url_for('employees.index') }}" data-search="الموظفون حسابات employees">
+        <svg class="icon"><use href="#i-users"/></svg><span>الموظفون</span>
+      </a>
+      <a class="cmdk-item" href="{{ url_for('imports.index') }}" data-search="استيراد excel import">
+        <svg class="icon"><use href="#i-upload"/></svg><span>الاستيراد من Excel</span>
+      </a>
+      <a class="cmdk-item" href="{{ url_for('system.backup') }}" data-search="النسخ الاحتياطي backup">
+        <svg class="icon"><use href="#i-archive"/></svg><span>النسخ الاحتياطي</span>
+      </a>
+      {% endif %}
+      {% if can('view_audit') %}
+      <a class="cmdk-item" href="{{ url_for('audit.index') }}" data-search="سجل التغييرات audit">
+        <svg class="icon"><use href="#i-history"/></svg><span>سجل التغييرات</span>
+      </a>
+      {% endif %}
+      <div class="cmdk-group">الحساب</div>
+      <a class="cmdk-item" href="{{ url_for('auth.change_password') }}" data-search="تغيير كلمة المرور password">
+        <svg class="icon"><use href="#i-key"/></svg><span>تغيير كلمة المرور</span>
+      </a>
+    </div>
+    <div class="cmdk-foot">
+      <span><kbd>↑</kbd><kbd>↓</kbd> تنقل</span>
+      <span><kbd>Enter</kbd> فتح</span>
+      <span><kbd>Esc</kbd> إغلاق</span>
+      <span style="margin-inline-start:auto">اكتب رقم متجر ثم Enter للبحث</span>
+    </div>
+  </div>
+</div>

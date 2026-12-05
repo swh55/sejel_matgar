@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "components/_pagination.html" import pagination %}
 {% block content %}
-<form class="filter-card" method="get" action="{{ url_for('audit.index') }}">
-  <div class="filter-grid">
+<form class="filter-bar" method="get" action="{{ url_for('audit.index') }}">
+  <div class="filter-primary">
     <div class="field">
       <label for="date_from">من تاريخ</label>
       <input id="date_from" name="date_from" type="date" value="{{ filters.get('date_from', '') }}">
@@ -13,12 +13,20 @@
     </div>
     <div class="field">
       <label for="employee_name">اسم الموظف</label>
-      <input id="employee_name" name="employee_name" type="text" value="{{ filters.get('employee_name', '') }}">
+      <input id="employee_name" name="employee_name" type="text" value="{{ filters.get('employee_name', '') }}" placeholder="جزء من الاسم">
     </div>
     <div class="field">
       <label for="store_number">رقم المتجر</label>
-      <input id="store_number" name="store_number" type="text" value="{{ filters.get('store_number', '') }}">
+      <input id="store_number" name="store_number" type="text" value="{{ filters.get('store_number', '') }}" placeholder="رقم المتجر">
     </div>
+    <button class="btn btn-ghost" type="button" data-filter-toggle aria-expanded="false" aria-controls="audit-advanced">
+      <svg class="icon"><use href="#i-sliders"/></svg>
+      <span>تصفية متقدمة</span>
+      <span class="chip chip-gold" id="filter-count" hidden>0</span>
+    </button>
+  </div>
+
+  <div class="filter-advanced" id="audit-advanced" hidden>
     <div class="field">
       <label for="action">العملية</label>
       <select id="action" name="action">
@@ -38,6 +46,7 @@
       </select>
     </div>
   </div>
+
   <div class="filter-actions">
     <button class="btn btn-primary" type="submit"><svg class="icon"><use href="#i-search"/></svg> تصفية</button>
     <a class="btn btn-ghost" href="{{ url_for('audit.index') }}">إعادة تعيين</a>

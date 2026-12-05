@@ -33,6 +33,15 @@ def index():
             f"SELECT * FROM audit_log {where} ORDER BY id DESC LIMIT 6", params
         )
 
+    pending_requests: list[dict] = []
+    if service.employee["role"] == "manager":
+        pending_requests = service.db.query(
+            """SELECT cr.*, e.full_name AS requested_by_name
+               FROM correction_requests cr
+               LEFT JOIN employees e ON e.id = cr.requested_by
+               WHERE cr.status = 'pending' ORDER BY cr.id DESC LIMIT 5"""
+        )
+
     return render_template(
         "dashboard.html",
         page_title="الرئيسية",
@@ -40,6 +49,7 @@ def index():
         summary=summary,
         recent_stores=recent_stores,
         recent_audit=recent_audit,
+        pending_requests=pending_requests,
         action_labels=ACTION_LABELS,
         field_labels=FIELD_LABELS,
     )
