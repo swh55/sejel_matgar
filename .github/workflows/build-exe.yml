@@ -63,7 +63,7 @@ jobs:
           Get-Item "SejelMatgar-windows-x64.zip" | Select-Object Name, Length
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: SejelMatgar-windows-x64
           path: SejelMatgar-windows-x64.zip
