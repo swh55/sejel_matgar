@@ -3,9 +3,21 @@ from __future__ import annotations
 
 import io
 from datetime import date
+from urllib.parse import urlencode
 
-from flask import Blueprint, jsonify, render_template, request, send_file
+from flask import (
+    Blueprint,
+    abort,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    url_for,
+)
 
+from common.config import REGISTRY_NAME
 from common.errors import ServiceError
 from common.exporter import export_filename
 
@@ -48,8 +60,6 @@ def _filters_from_args() -> dict:
 
 
 def _query_string(filters: dict, **overrides) -> str:
-    from urllib.parse import urlencode
-
     data = {k: v for k, v in filters.items() if k not in ("page",)}
     data.update(overrides)
     return urlencode(data)
@@ -64,8 +74,6 @@ def index():
     filters.setdefault("sort_by", "store_number")
     filters.setdefault("sort_dir", "asc")
     result = service.search_stores(filters)
-    from urllib.parse import urlencode
-
     base_query_string = urlencode({
         k: v for k, v in filters.items() if k not in ("page", "sort_by", "sort_dir")
     })
@@ -91,8 +99,6 @@ def index():
 @login_required
 def export(fmt: str):
     if fmt not in ("xlsx", "csv"):
-        from flask import abort
-
         abort(404)
     filters = _filters_from_args()
     data = get_service().export_search(filters, fmt=fmt)
@@ -121,8 +127,6 @@ def new():
         payload["override_reason"] = request.form.get("override_reason") or ""
         try:
             result = service.create_store(payload)
-            from flask import flash, redirect, url_for
-
             flash("تمت إضافة المتجر بنجاح.", "success")
             return redirect(url_for("stores.detail", store_id=result["store"]["id"]))
         except ServiceError as exc:
@@ -190,7 +194,7 @@ def print_sheet(store_id: int):
         identity_fields=IDENTITY_FIELDS,
         managed_fields=MANAGED_FIELDS,
         flag_fields=FLAG_FIELDS,
-        registry_name="مديرية الشركات في حلب",
+        registry_name=REGISTRY_NAME,
         today=date.today().isoformat(),
     )
 

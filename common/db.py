@@ -34,7 +34,7 @@ class Database:
     def exists(self) -> bool:
         return self.path.exists()
 
-    def open(self, create: bool = False) -> "Database":
+    def open(self, create: bool = False) -> Database:
         if not self.path.exists():
             if not create:
                 raise DBError(f"ملف قاعدة البيانات غير موجود:\n{self.path}")
@@ -54,6 +54,13 @@ class Database:
             except sqlite3.DatabaseError as exc:
                 self.close()
                 raise DBError("الملف المحدد ليس قاعدة بيانات SQLite صالحة") from exc
+        # ضبط الأداء: ذاكرة صفحات أكبر وجداول مؤقتة في الذاكرة
+        try:
+            self.conn.execute("PRAGMA cache_size=-8000")  # ‏8 ميجابايت
+            self.conn.execute("PRAGMA temp_store=MEMORY")
+            self.conn.execute("PRAGMA mmap_size=134217728")  # ‏128 ميجابايت
+        except sqlite3.DatabaseError:
+            pass  # بعض الأنظمة/الملفات لا تدعم mmap — نتابع بالإعدادات الافتراضية
         try:
             if create or not self.has_tables():
                 self.init_schema()
@@ -120,9 +127,17 @@ class Database:
                 raise
 
     # ---------- نسخ احتياطي ----------
+    def optimize(self) -> None:
+        """تحديث إحصاءات المخطط لتحسين خطط الاستعلام (PRAGMA optimize)."""
+        import contextlib
+
+        with self._lock, contextlib.suppress(sqlite3.DatabaseError):
+            self.conn.execute("PRAGMA optimize")
+
     def backup_to(self, target) -> Path:
         target = Path(target)
         target.parent.mkdir(parents=True, exist_ok=True)
+        self.optimize()
         destination = sqlite3.connect(str(target))
         try:
             with self._lock:

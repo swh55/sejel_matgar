@@ -1,12 +1,22 @@
 """الخدمة المركزية المشتركة بين تطبيق الإدارة وتطبيق المستخدمين."""
 from __future__ import annotations
 
+import contextlib
 import socket
 from datetime import datetime
 from pathlib import Path
 
-from . import attachments, corrections, employees, exporter, importer, legal_actions, stores, value_lists
-from .audit import build_filters, log, log_access
+from . import (
+    attachments,
+    corrections,
+    employees,
+    exporter,
+    importer,
+    legal_actions,
+    stores,
+    value_lists,
+)
+from .audit import audit_scope, build_filters, log, log_access
 from .config import (
     LOCK_MINUTES,
     MAX_FAILED_ATTEMPTS,
@@ -14,12 +24,12 @@ from .config import (
     REGISTRY_NAME,
 )
 from .errors import ServiceError
-from .audit import audit_scope
 from .permissions import ROLE_LABELS, ensure
 from .security import (
     future_timestamp,
     hash_password,
     minutes_until,
+    needs_rehash,
     now_str,
     verify_password,
 )
@@ -137,6 +147,13 @@ class Service:
                last_login_at = ?, updated_at = ? WHERE id = ?""",
             (now_str(), now_str(), row["id"]),
         )
+        # إعادة تجزئة كلمة المرور تلقائيًا إذا كانت بمعايير Argon2 قديمة
+        if needs_rehash(row["password_hash"]):
+            with contextlib.suppress(Exception):  # فشل الترقية لا يمنع الدخول
+                self.db.execute(
+                    "UPDATE employees SET password_hash = ?, updated_at = ? WHERE id = ?",
+                    (hash_password(password), now_str(), row["id"]),
+                )
         self.employee = _employee_public(row)
         log(self.db.conn, self.employee, "login", table_name="employees",
             reason="تسجيل دخول ناجح", machine=self.machine_name, app=self.app_name)
@@ -164,7 +181,11 @@ class Service:
                 machine=self.machine_name, app=self.app_name)
             self.db.commit()
             raise ServiceError(400, "كلمة المرور الحالية غير صحيحة")
-        errors = validate_password(new_password or "")
+        errors = validate_password(
+            new_password or "",
+            username=self.employee["username"],
+            full_name=self.employee["full_name"],
+        )
         if errors:
             raise ServiceError(422, " ".join(errors))
         self.db.execute(
@@ -369,16 +390,21 @@ class Service:
         log_access(self.db.conn, self.employee, "view_report", target_type="report",
                    machine=self.machine_name, app=self.app_name)
         self.db.commit()
-        total = self.db.scalar("SELECT COUNT(*) FROM stores") or 0
-        active = self.db.scalar("SELECT COUNT(*) FROM stores WHERE is_active = 1") or 0
-
-        def flag_count(column: str) -> int:
-            return self.db.scalar(f"SELECT COUNT(*) FROM stores WHERE {column} != ''") or 0
-
-        none_flags = self.db.scalar(
-            """SELECT COUNT(*) FROM stores WHERE insurance_norm = '' AND benefit_norm = ''
-               AND seizure_norm = '' AND lawsuit_indicators_norm = '' AND other_flags_norm = ''"""
-        ) or 0
+        # استعلام واحد لكل الإحصاءات المجمّعة بدل عشرة استعلامات منفصلة
+        totals = self.db.one(
+            """SELECT COUNT(*) AS total,
+                      SUM(is_active = 1) AS active,
+                      SUM(seizure_norm != '') AS seizure,
+                      SUM(insurance_norm != '') AS insurance,
+                      SUM(benefit_norm != '') AS benefit,
+                      SUM(lawsuit_indicators_norm != '') AS lawsuit,
+                      SUM(other_flags_norm != '') AS other,
+                      SUM(insurance_norm = '' AND benefit_norm = '' AND seizure_norm = ''
+                          AND lawsuit_indicators_norm = '' AND other_flags_norm = '') AS none_flags
+               FROM stores"""
+        ) or {}
+        total = int(totals.get("total") or 0)
+        active = int(totals.get("active") or 0)
         by_type_rows = self.db.query(
             "SELECT COALESCE(NULLIF(store_type, ''), 'غير محدد') AS t, COUNT(*) AS c "
             "FROM stores GROUP BY t"
@@ -387,19 +413,33 @@ class Service:
             """SELECT COALESCE(NULLIF(folder, ''), 'غير محدد') AS f, COUNT(*) AS c
                FROM stores GROUP BY f ORDER BY c DESC, f ASC LIMIT 12"""
         )
+        by_governorate_rows = self.db.query(
+            """SELECT COALESCE(NULLIF(governorate, ''), 'غير محدد') AS g, COUNT(*) AS c
+               FROM stores GROUP BY g ORDER BY c DESC, g ASC LIMIT 8"""
+        )
+        monthly_rows = self.db.query(
+            """SELECT substr(created_at, 1, 7) AS ym, COUNT(*) AS c
+               FROM stores
+               WHERE created_at >= date('now', 'localtime', '-11 months', 'start of month')
+               GROUP BY ym ORDER BY ym ASC"""
+        )
         return {
             "total_stores": total,
             "active_stores": active,
             "inactive_stores": total - active,
             "by_store_type": {row["t"]: row["c"] for row in by_type_rows},
             "by_folder": {row["f"]: row["c"] for row in by_folder_rows},
+            "by_governorate": {row["g"]: row["c"] for row in by_governorate_rows},
+            "monthly": [
+                {"month": row["ym"], "count": row["c"]} for row in monthly_rows
+            ],
             "flags": {
-                "seizure": flag_count("seizure_norm"),
-                "insurance": flag_count("insurance_norm"),
-                "benefit": flag_count("benefit_norm"),
-                "lawsuit": flag_count("lawsuit_indicators_norm"),
-                "other": flag_count("other_flags_norm"),
-                "none": none_flags,
+                "seizure": int(totals.get("seizure") or 0),
+                "insurance": int(totals.get("insurance") or 0),
+                "benefit": int(totals.get("benefit") or 0),
+                "lawsuit": int(totals.get("lawsuit") or 0),
+                "other": int(totals.get("other") or 0),
+                "none": int(totals.get("none_flags") or 0),
             },
             "employees": self.db.scalar("SELECT COUNT(*) FROM employees") or 0,
             "pending_corrections": self.db.scalar(
@@ -449,16 +489,53 @@ class Service:
     def save_template(self, path: str) -> str:
         return importer.create_template(path)
 
-    def backup(self, folder: str):
+    def backup(self, folder: str, keep: int | None = None) -> Path:
+        """إنشاء نسخة احتياطية مع حذف النسخ القديمة تجاوز العدد المحفوظ."""
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
-        target = folder / f"sejel_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        target = folder / f"sejel_{stamp}.db"
+        # تفادي التزاحم عند إنشاء أكثر من نسخة في نفس الثانية
+        sequence = 1
+        while target.exists():
+            target = folder / f"sejel_{stamp}_{sequence}.db"
+            sequence += 1
         self.db.backup_to(target)
+        removed = self._cleanup_backups(folder, keep)
+        reason = f"نسخة احتياطية: {target.name}"
+        if removed:
+            reason += f" — حُذفت {removed} نسخة قديمة تجاوز الحد المحفوظ"
+        # فعل backup متاح بعد ترقية قيد سجل التغييرات، وإلا يُسجَّل كـ export
+        action = "backup" if getattr(self.db, "audit_supports_backup", True) else "export"
+        log(self.db.conn, self.employee, action, table_name="stores",
+            reason=reason, machine=self.machine_name, app=self.app_name,
+            details={"file": target.name, "removed_old": removed})
+        self.db.commit()
         try:
             with open(folder / "backup.log", "a", encoding="utf-8") as handle:
                 handle.write(
-                    f"{now_str()}\t{target}\t{target.stat().st_size} bytes\n"
+                    f"{now_str()}\t{target}\t{target.stat().st_size} bytes\t"
+                    f"removed_old={removed}\n"
                 )
         except OSError:
             pass
         return target
+
+    def _cleanup_backups(self, folder: Path, keep: int | None) -> int:
+        """حذف أقدم النسخ عند تجاوز العدد المحفوظ (افتراضيًا 20)."""
+        if keep is None:
+            keep = 20
+        keep = max(1, int(keep))
+        backups = sorted(
+            (path for path in folder.glob("sejel_*.db") if path.is_file()),
+            key=lambda path: path.stat().st_mtime,
+            reverse=True,
+        )
+        removed = 0
+        for stale in backups[keep:]:
+            try:
+                stale.unlink()
+                removed += 1
+            except OSError:
+                pass
+        return removed

@@ -147,7 +147,8 @@ def test_legal_actions_and_summary(app):
 def test_attachments_upload_download_delete(app, tmp_path):
     client = app.test_client()
     login(client)
-    data = {"files": (io.BytesIO(b"hello attachment"), "مرفق.pdf")}
+    pdf_body = b"%PDF-1.4\nhello attachment"
+    data = {"files": (io.BytesIO(pdf_body), "مرفق.pdf")}
     response = client.post(
         "/stores/1/attachments",
         data=data,
@@ -164,7 +165,7 @@ def test_attachments_upload_download_delete(app, tmp_path):
 
     download = client.get(f"/attachments/{attachment['id']}")
     assert download.status_code == 200
-    assert download.data == b"hello attachment"
+    assert download.data == pdf_body
 
     deleted = client.post(f"/stores/1/attachments/{attachment['id']}/delete")
     assert deleted.status_code == 200

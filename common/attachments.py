@@ -16,6 +16,21 @@ ALLOWED_EXTENSIONS = {
 }
 MAX_SIZE = 15 * 1024 * 1024
 
+# بصمات الملفات الثنائية — التحقق من المحتوى لا الاسم فقط
+MAGIC_SIGNATURES: dict[str, tuple[bytes, ...]] = {
+    "pdf": (b"%PDF",),
+    "jpg": (b"\xff\xd8\xff",),
+    "jpeg": (b"\xff\xd8\xff",),
+    "png": (b"\x89PNG\r\n\x1a\n",),
+    "gif": (b"GIF87a", b"GIF89a"),
+    "webp": (b"RIFF",),
+    "docx": (b"PK\x03\x04",),
+    "xlsx": (b"PK\x03\x04",),
+    "doc": (b"\xd0\xcf\x11\xe0",),
+    "xls": (b"\xd0\xcf\x11\xe0",),
+}
+WEBP_MARKER = b"WEBP"
+
 
 def attachments_root(db_path) -> Path:
     return Path(db_path).parent / "attachments"
@@ -62,6 +77,16 @@ def _check_file(file) -> None:
         raise ServiceError(422, "الملف فارغ")
     if size > MAX_SIZE:
         raise ServiceError(413, "حجم الملف يتجاوز 15 ميجابايت")
+    # فحص بصمة المحتوى: الامتداد يجب أن يطابق بداية الملف الفعلية
+    head = file.stream.read(16)
+    file.stream.seek(0)
+    signatures = MAGIC_SIGNATURES.get(extension)
+    if signatures and head:
+        matched = any(head.startswith(sig) for sig in signatures)
+        if extension == "webp" and matched:
+            matched = len(head) >= 12 and head[8:12] == WEBP_MARKER
+        if not matched:
+            raise ServiceError(422, "محتوى الملف لا يطابق امتداده — تحقق من سلامة الملف")
 
 
 def add_attachment(svc, store_id: int, file) -> dict:

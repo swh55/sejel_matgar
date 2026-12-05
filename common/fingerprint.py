@@ -43,10 +43,8 @@ def fingerprint_is_partial_match(a: dict, b: dict) -> bool:
         return True
     if plot_a and plot_b and plot_a == plot_b and shop_a and shop_b and shop_a == shop_b:
         return True
-    if (
+    return bool(
         area_a and area_b and area_a == area_b
         and minutes_a and minutes_b and minutes_a == minutes_b
         and hood_a and hood_b and hood_a == hood_b
-    ):
-        return True
-    return False
+    )

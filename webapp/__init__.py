@@ -1,10 +1,12 @@
 """تطبيق Flask لنظام سجل المتجر — واجهة ويب عربية على الشبكة المحلية."""
 from __future__ import annotations
 
-from datetime import date
+import logging
+from datetime import date, datetime
 
 from flask import (
     Flask,
+    Response,
     g,
     jsonify,
     redirect,
@@ -18,12 +20,49 @@ from markupsafe import Markup
 from common.config import REGISTRY_NAME
 from common.errors import DBError, ServiceError
 from common.permissions import ROLE_LABELS, role_allowed
+from common.security import now_str
 from common.service import Service
 
 from .deps import generate_csrf, get_db, get_list, wants_json
+from .middleware import add_security_headers, gzip_response
+from .ratelimit import RateLimiter, parse_limit
 from .settings import load_settings
 
-__version__ = "2.2.0"
+__version__ = "2.3.0"
+
+logger = logging.getLogger("sejel.webapp")
+
+
+def relative_time(value) -> str:
+    """تحويل طابع زمني إلى عبارة نسبية قصيرة (قبل قليل / قبل ساعتين…)."""
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    try:
+        moment = datetime.strptime(text[:19], "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        try:
+            moment = datetime.strptime(text[:19], "%Y-%m-%dT%H:%M:%S")
+        except ValueError:
+            return text[:16].replace("T", " ")
+    seconds = (datetime.now() - moment).total_seconds()
+    if seconds < 0:
+        seconds = 0
+    if seconds < 90:
+        return "قبل قليل"
+    minutes = int(seconds // 60)
+    if minutes < 60:
+        return f"قبل {minutes} دقيقة"
+    hours = minutes // 60
+    if hours < 24:
+        return f"قبل {hours} ساعة"
+    days = hours // 24
+    if days < 30:
+        return f"قبل {days} يوم"
+    months = days // 30
+    if months < 12:
+        return f"قبل {months} شهر"
+    return f"قبل {days // 365} سنة"
 
 
 def create_app(overrides: dict | None = None, testing: bool = False) -> Flask:
@@ -37,17 +76,36 @@ def create_app(overrides: dict | None = None, testing: bool = False) -> Flask:
         SESSION_COOKIE_NAME="sejel_session",
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
-        PERMANENT_SESSION_LIFETIME=60 * 60 * 12,
+        SESSION_COOKIE_SECURE=bool(settings.get("cookie_secure", False)),
+        PERMANENT_SESSION_LIFETIME=60 * 60 * max(1, int(settings.get("session_hours", 12))),
+        BACKUP_KEEP=max(1, int(settings.get("backup_keep", 20))),
+        IDLE_LOGOUT_MINUTES=max(0, int(settings.get("idle_logout_minutes", 0))),
+        LOGIN_RATE_LIMIT=str(settings.get("login_rate_limit", "10/300")),
         CSRF_ENABLED=not testing,
         TESTING=testing,
         SEND_FILE_MAX_AGE_DEFAULT=3600,
     )
     app.json.ensure_ascii = False
 
+    # سجل أحداث ملفي دوّار خارج وضع الاختبار
+    if not testing:
+        from common.logging_setup import setup_logging
+
+        setup_logging(settings.get("log_file") or None)
+        logger.info("تهيئة واجهة الويب — الإصدار %s (قاعدة البيانات: %s)", __version__, settings["db_path"])
+
+    # محدّد معدل محاولات الدخول لكل عنوان IP
+    attempts, window = parse_limit(app.config["LOGIN_RATE_LIMIT"])
+    app.extensions["login_limiter"] = RateLimiter(attempts, window)
+
     @app.template_filter("dt")
     def dt(value):
         text = str(value or "")[:16].replace("T", " ")
         return Markup(f'<span dir="ltr" class="ltr">{text}</span>')
+
+    @app.template_filter("reltime")
+    def reltime(value):
+        return relative_time(value)
 
     @app.template_filter("filesize")
     def filesize(value):
@@ -82,6 +140,23 @@ def create_app(overrides: dict | None = None, testing: bool = False) -> Flask:
     app.register_blueprint(reports_bp)
     app.register_blueprint(imports_bp)
     app.register_blueprint(system_bp)
+
+    # ---------------------------------------------------------- نقاط عامة
+    @app.route("/robots.txt")
+    def robots() -> Response:
+        """منع محركات الفهرسة — النظام داخلي ولا يجب ظهوره في نتائج البحث."""
+        body = "User-agent: *\nDisallow: /\n"
+        return Response(body, mimetype="text/plain; charset=utf-8")
+
+    @app.route("/api/health")
+    def health() -> Response:
+        """فحص جاهزية خفيف — بلا مصادقة وبلا كشف معلومات حساسة."""
+        return jsonify({"ok": True, "status": "ok", "version": __version__, "time": now_str()})
+
+    @app.after_request
+    def apply_middleware(response):
+        add_security_headers(response)
+        return gzip_response(response)
 
     @app.before_request
     def load_employee():
@@ -129,6 +204,16 @@ def create_app(overrides: dict | None = None, testing: bool = False) -> Flask:
         def can(permission: str) -> bool:
             return bool(employee and role_allowed(employee.get("role"), permission))
 
+        # شارة عدد طلبات التصحيح المعلّقة للمدير في القائمة الجانبية
+        pending_corrections = 0
+        if employee and employee.get("role") == "manager":
+            try:
+                pending_corrections = get_db().scalar(
+                    "SELECT COUNT(*) FROM correction_requests WHERE status = 'pending'"
+                ) or 0
+            except DBError:
+                pending_corrections = 0
+
         return {
             "can": can,
             "current_user": employee,
@@ -139,6 +224,8 @@ def create_app(overrides: dict | None = None, testing: bool = False) -> Flask:
             "list_values": lambda key: [item["value"] for item in get_list(key)],
             "list_items": get_list,
             "today": date.today().isoformat(),
+            "pending_corrections": pending_corrections,
+            "idle_logout_minutes": app.config["IDLE_LOGOUT_MINUTES"],
         }
 
     @app.errorhandler(ServiceError)
@@ -182,7 +269,8 @@ def create_app(overrides: dict | None = None, testing: bool = False) -> Flask:
         return redirect(request.referrer or url_for("dashboard.index"))
 
     @app.errorhandler(500)
-    def server_error(_exc):
+    def server_error(exc):
+        logger.error("خطأ غير متوقع: %s %s", request.method, request.path, exc_info=exc)
         if wants_json():
             return jsonify({"error": "حدث خطأ غير متوقع في الخادم."}), 500
         return render_template("errors/500.html"), 500

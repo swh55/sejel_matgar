@@ -4,19 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">
+  {% if idle_logout_minutes %}<meta name="idle-logout" content="{{ idle_logout_minutes }}">{% endif %}
   <title>{% block title %}{{ page_title or 'سجل المتجر' }}{% endblock %} — {{ registry_name }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}">
-  <script>
-    (function () {
-      try {
-        var t = localStorage.getItem("sejel-theme");
-        if (t === "dark" || t === "light") {
-          document.documentElement.setAttribute("data-theme", t);
-        }
-      } catch (e) {}
-    })();
-  </script>
+  <script src="{{ url_for('static', filename='js/theme-init.js') }}"></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
 <a class="skip-link" href="#main">تجاوز إلى المحتوى</a>
@@ -91,6 +83,7 @@
       {% if can('review_correction') %}
       <a class="nav-item {% if request.endpoint == 'corrections.index' %}active{% endif %}" href="{{ url_for('corrections.index') }}">
         <svg class="icon"><use href="#i-clipboard"/></svg><span>طلبات التصحيح</span>
+        {% if pending_corrections %}<span class="nav-badge">{{ pending_corrections }}</span>{% endif %}
       </a>
       {% endif %}
       {% if can('view_reports') %}

@@ -1,7 +1,9 @@
-"""الدخول والخروج وتغيير كلمة المرور."""
+"""الدخول والخروج وتغيير كلمة المرور — مع تحديد معدل المحاولات لكل IP."""
 from __future__ import annotations
 
 import contextlib
+import logging
+import time
 
 from flask import (
     Blueprint,
@@ -19,8 +21,22 @@ from common.errors import DBError, ServiceError
 from common.service import Service
 
 from ..deps import get_db, get_service, login_required
+from ..ratelimit import RateLimiter
 
 bp = Blueprint("auth", __name__)
+
+logger = logging.getLogger("sejel.auth")
+
+# مهلة قصيرة عند فشل الدخول لإبطاء التخمين الآلي
+FAILED_LOGIN_DELAY = 0.25
+
+
+def _limiter() -> RateLimiter | None:
+    return current_app.extensions.get("login_limiter")
+
+
+def _client_key() -> str:
+    return f"login:{request.remote_addr or 'unknown'}"
 
 
 @bp.route("/login", methods=["GET", "POST"])
@@ -30,12 +46,25 @@ def login():
 
     username = ""
     if request.method == "POST":
+        limiter = _limiter()
+        key = _client_key()
+        if limiter is not None and not limiter.allow(key):
+            retry = limiter.retry_after(key)
+            logger.warning("تجاوز حد محاولات الدخول من %s", request.remote_addr)
+            return render_template(
+                "login.html",
+                page_title="تسجيل الدخول",
+                error=f"محاولات دخول كثيرة جدًا — انتظر {retry} ثانية ثم أعد المحاولة.",
+                username=username,
+            ), 429
+
         username = (request.form.get("username") or "").strip()
         password = request.form.get("password") or ""
         try:
             service = Service(get_db(), "واجهة الويب", current_app.config["MACHINE_NAME"])
             result = service.login(username, password)
         except ServiceError as exc:
+            time.sleep(FAILED_LOGIN_DELAY)
             return render_template(
                 "login.html",
                 page_title="تسجيل الدخول",
@@ -50,6 +79,8 @@ def login():
                 username=username,
             )
 
+        if limiter is not None:
+            limiter.reset(key)
         session.clear()
         session["user_id"] = result["employee"]["id"]
         session.permanent = True

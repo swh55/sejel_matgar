@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from .audit import log
 from .errors import ServiceError
-from .permissions import ROLES, ROLE_LABELS, ensure
+from .permissions import ROLE_LABELS, ROLES, ensure
 from .security import generate_temp_password, hash_password, now_str
 
 
@@ -48,7 +48,7 @@ def create_employee_record(db, payload: dict, actor: dict | None, machine: str =
     password = str(payload.get("password") or "").strip()
     temp_password = None
     if password:
-        errors = validate_password(password)
+        errors = validate_password(password, username=username, full_name=full_name)
         if errors:
             raise ServiceError(422, " ".join(errors))
     else:
@@ -111,7 +111,9 @@ def reset_password(svc, target_id: int, new_password: str = "") -> dict:
 
     temp_password = None
     if new_password:
-        errors = validate_password(new_password)
+        errors = validate_password(
+            new_password, username=target["username"], full_name=target["full_name"]
+        )
         if errors:
             raise ServiceError(422, " ".join(errors))
     else:

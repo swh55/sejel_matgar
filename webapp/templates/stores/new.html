@@ -199,7 +199,7 @@
       <div class="form-grid">
         {{ textarea('other_flags', 'إشارات أخرى', payload.get('other_flags', ''), rows=2, span=2) }}
         {{ textarea('benefit', 'الانتفاع', payload.get('benefit', ''), rows=2, hint='حقل اختياري غير مفعّل حاليًا.') }}
-        {{ textarea('notes', 'الملاحظات', payload.get('notes', ''), rows=3, span=2) }}
+        {{ textarea('notes', 'الملاحظات', payload.get('notes', ''), rows=3, span=2, counter=20000) }}
       </div>
     </div>
   </section>

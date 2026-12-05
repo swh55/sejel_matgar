@@ -21,6 +21,14 @@ def verify_password(password_hash: str, password: str) -> bool:
         return False
 
 
+def needs_rehash(password_hash: str) -> bool:
+    """هل يجب إعادة تجزئة كلمة المرور بمعايير Argon2 المحدَّثة؟"""
+    try:
+        return _hasher.check_needs_rehash(password_hash)
+    except (InvalidHashError, VerificationError):
+        return False
+
+
 def generate_temp_password(length: int = 12) -> str:
     alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
     return "".join(secrets.choice(alphabet) for _ in range(length))

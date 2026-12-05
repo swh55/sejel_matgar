@@ -1,11 +1,13 @@
 """النسخ الاحتياطي ومعلومات النظام."""
 from __future__ import annotations
 
+import platform
 from datetime import datetime
 from pathlib import Path
 
 from flask import (
     Blueprint,
+    abort,
     current_app,
     flash,
     redirect,
@@ -22,6 +24,24 @@ bp = Blueprint("system", __name__, url_prefix="/system")
 
 def backup_dir() -> Path:
     return Path(current_app.config["DATABASE_PATH"]).parent / "backups"
+
+
+def _system_info() -> dict:
+    """معلومات تشغيلية عامة لصفحة النظام — للمدير فقط."""
+    db_path = Path(current_app.config["DATABASE_PATH"])
+    service = get_service()
+    health = service.health()
+    return {
+        "python_version": platform.python_version(),
+        "platform": f"{platform.system()} {platform.release()}",
+        "db_path": str(db_path),
+        "db_size": db_path.stat().st_size if db_path.exists() else 0,
+        "db_wal": bool(health.get("wal")),
+        "stores_count": health.get("stores", 0),
+        "employees_count": health.get("employees", 0),
+        "backup_keep": current_app.config.get("BACKUP_KEEP", 20),
+        "session_hours": max(1, int(current_app.config["PERMANENT_SESSION_LIFETIME"] // 3600)),
+    }
 
 
 @bp.route("/backup")
@@ -45,6 +65,7 @@ def backup():
         page_sub="نسخة آمنة من قاعدة البيانات يمكن تنزيلها أو حفظها خارج الجهاز",
         files=files,
         folder=str(folder),
+        info=_system_info(),
     )
 
 
@@ -52,7 +73,7 @@ def backup():
 @permission_required("manage_employees")
 def create_backup():
     folder = (request.form.get("folder") or "").strip() or str(backup_dir())
-    target = get_service().backup(folder)
+    target = get_service().backup(folder, keep=current_app.config.get("BACKUP_KEEP", 20))
     flash(f"تم إنشاء النسخة الاحتياطية: {target.name}", "success")
     return redirect(url_for("system.backup"))
 
@@ -63,8 +84,6 @@ def download(name: str):
     safe = Path(name).name
     target = (backup_dir() / safe).resolve()
     if target.parent != backup_dir().resolve() or not target.exists():
-        from flask import abort
-
         abort(404)
     return send_file(
         str(target),

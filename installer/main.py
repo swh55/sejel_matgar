@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import socket
 import sys
@@ -83,10 +84,8 @@ class InstallerApp(tk.Tk):
     # ----------------------------------------------------------- styling
     def _build_styles(self) -> None:
         style = ttk.Style(self)
-        try:
+        with contextlib.suppress(tk.TclError):
             style.theme_use("clam")
-        except tk.TclError:
-            pass
         style.configure("Gold.TButton", font=ui_font(11, True), padding=(18, 10))
         style.configure("Ghost.TButton", font=ui_font(11), padding=(18, 10))
 

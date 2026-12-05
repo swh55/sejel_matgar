@@ -90,7 +90,18 @@ def validate_store_payload(data: dict) -> list[str]:
     return warnings
 
 
-def validate_password(password: str) -> list[str]:
+# كلمات مرور شائعة تُرفض مباشرة — قائمة مختصرة مقصودة بلا مفسرات ضخمة
+COMMON_PASSWORDS = {
+    "password", "password1", "password123", "123456", "1234567", "12345678",
+    "123456789", "111111", "000000", "654321", "123123", "abc123", "qwerty",
+    "qwerty123", "letmein", "welcome", "iloveyou", "monkey", "dragon",
+    "admin123", "admin@123", "p@ssw0rd", "passw0rd", "1234qwer", "qazwsx",
+    "master123", "test123", "guest123", "user123", "123abc", "abcd1234",
+    "كلمةالمرور", "كلمةالمرور1", "السجل123", "المتجر123",
+}
+
+
+def validate_password(password: str, username: str = "", full_name: str = "") -> list[str]:
     errors: list[str] = []
     if not password or len(password) < PASSWORD_MIN_LENGTH:
         errors.append(f"كلمة المرور يجب ألا تقل عن {PASSWORD_MIN_LENGTH} أحرف")
@@ -98,4 +109,13 @@ def validate_password(password: str) -> list[str]:
         errors.append("كلمة المرور يجب أن تحتوي على حرف واحد على الأقل")
     if password and not re.search(r"\d", password):
         errors.append("كلمة المرور يجب أن تحتوي على رقم واحد على الأقل")
+    lowered = (password or "").lower()
+    if lowered in COMMON_PASSWORDS:
+        errors.append("كلمة المرور شائعة جدًا وسهلة التخمين — اختر كلمة أقوى")
+    stripped_user = (username or "").strip().lower()
+    if password and len(stripped_user) >= 3 and stripped_user in lowered:
+        errors.append("يجب ألا تحتوي كلمة المرور على اسم المستخدم")
+    first_name = (full_name or "").strip().split()[0].lower() if (full_name or "").strip() else ""
+    if password and len(first_name) >= 3 and first_name in lowered:
+        errors.append("يجب ألا تحتوي كلمة المرور على اسمك الأول")
     return errors

@@ -4,15 +4,15 @@ from __future__ import annotations
 import math
 import re
 
+from . import value_lists
 from .arabic import fuzzy_match, normalize_arabic, normalize_number
 from .audit import audit_scope, log, log_access
-from .config import REGISTRY_ID, MAX_EXPORT_ROWS
+from .config import MAX_EXPORT_ROWS, REGISTRY_ID
 from .errors import ServiceError
 from .fingerprint import compute_fingerprint, fingerprint_is_partial_match
 from .permissions import ensure
 from .security import now_str
 from .validators import normalize_date, parse_store_number, validate_store_payload
-from . import value_lists
 
 IDENTITY_FIELDS = (
     "store_number", "address", "real_estate_area", "minutes_number",

@@ -1,5 +1,40 @@
 {% extends "base.html" %}
 {% block content %}
+<section class="card">
+  <div class="card-head">
+    <div><h2>معلومات النظام</h2><p class="muted">حالة التشغيل العامة — للمدير فقط</p></div>
+    <svg class="icon icon-lg gold"><use href="#i-info"/></svg>
+  </div>
+  <div class="card-body">
+    <div class="stats-grid info-grid">
+      <article class="stat-card tone-navy">
+        <div class="stat-icon"><svg class="icon"><use href="#i-database"/></svg></div>
+        <div class="stat-body">
+          <span class="stat-value">{{ info.db_size|filesize }}</span>
+          <span class="stat-label">حجم قاعدة البيانات (وضع {{ 'WAL' if info.db_wal else 'عادي' }})</span>
+        </div>
+      </article>
+      <article class="stat-card tone-teal">
+        <div class="stat-icon"><svg class="icon"><use href="#i-store"/></svg></div>
+        <div class="stat-body"><span class="stat-value">{{ info.stores_count }}</span><span class="stat-label">سجل متجر</span></div>
+      </article>
+      <article class="stat-card tone-gold">
+        <div class="stat-icon"><svg class="icon"><use href="#i-users"/></svg></div>
+        <div class="stat-body"><span class="stat-value">{{ info.employees_count }}</span><span class="stat-label">حساب موظف</span></div>
+      </article>
+      <article class="stat-card tone-danger">
+        <div class="stat-icon"><svg class="icon"><use href="#i-archive"/></svg></div>
+        <div class="stat-body"><span class="stat-value">{{ info.backup_keep }}</span><span class="stat-label">أقصى عدد نسخ محفوظة</span></div>
+      </article>
+    </div>
+    <p class="hint">
+      <svg class="icon"><use href="#i-info"/></svg>
+      الإصدار {{ app_version }} — Python {{ info.python_version }} على {{ info.platform }} —
+      مدة الجلسة {{ info.session_hours }} ساعة — المسار: <span class="mono">{{ info.db_path }}</span>
+    </p>
+  </div>
+</section>
+
 <div class="grid-2">
   <section class="card">
     <div class="card-head">
@@ -12,7 +47,7 @@
         <div class="field">
           <label for="folder">مجلد الحفظ (اختياري)</label>
           <input id="folder" name="folder" type="text" value="{{ folder }}" placeholder="اتركه فارغًا لاستخدام المجلد الافتراضي">
-          <p class="hint"><svg class="icon"><use href="#i-info"/></svg> يُنصح بحفظ النسخ على قرص خارجي أو مجلد منفصل عن الجهاز.</p>
+          <p class="hint"><svg class="icon"><use href="#i-info"/></svg> يُنصح بحفظ النسخ على قرص خارجي أو مجلد منفصل عن الجهاز. يُحتفظ تلقائيًا بآخر {{ info.backup_keep }} نسخة وتُحذف الأقدم بعد كل نسخ جديد.</p>
         </div>
         <button class="btn btn-primary" type="submit">
           <svg class="icon"><use href="#i-archive"/></svg> إنشاء نسخة الآن

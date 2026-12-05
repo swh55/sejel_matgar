@@ -51,7 +51,6 @@ def test_partial_match_requires_override(svc):
         svc.create_store(payload)
     assert exc.value.status == 409
 
-    entry = None
     svc.logout()
     login(svc, "entry")
     with pytest.raises(ServiceError) as denied:

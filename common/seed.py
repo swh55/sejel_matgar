@@ -104,7 +104,7 @@ DEMO_STORES = [
 
 def seed_demo(db) -> dict:
     """إنشاء الموظفين التجريبيين والمتاجر إن لم توجد."""
-    from .stores import STORE_COLUMNS, _INSERT_COLUMNS
+    from .stores import _INSERT_COLUMNS, STORE_COLUMNS
 
     employees_created = 0
     with db.write() as conn:

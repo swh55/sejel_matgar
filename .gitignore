@@ -4,6 +4,10 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
 
 # قاعدة البيانات والنسخ
 *.db
@@ -13,6 +17,10 @@ backups/
 imports/
 attachments/
 database/*_config.json
+database/*.log
+
+# سجلات الأحداث
+*.log
 
 # بناء التطبيقات
 build/
@@ -24,3 +32,7 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# بيئة
+.env
+.env.*

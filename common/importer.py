@@ -316,7 +316,7 @@ def import_workbook(svc, path) -> dict:
             placeholders = ", ".join(["?"] * len(insert_columns))
             columns_sql = ", ".join(insert_columns)
             with svc.db.write() as conn:
-                for row_number, data in to_insert:
+                for _row_number, data in to_insert:
                     values = [data.get(col, "") for col in CANONICAL_FIELDS]
                     values.extend([
                         REGISTRY_ID, data["location_fingerprint"],

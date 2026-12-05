@@ -47,10 +47,10 @@
 </div>
 {% endmacro %}
 
-{% macro textarea(name, label, value='', rows=2, span=1, hint='', required=False) %}
+{% macro textarea(name, label, value='', rows=2, span=1, hint='', required=False, counter=False) %}
 <div class="field {{ 'span-2' if span == 2 }}">
   <label for="f-{{ name }}">{{ label }}{% if required %} <span class="req">*</span>{% endif %}</label>
-  <textarea id="f-{{ name }}" name="{{ name }}" rows="{{ rows }}" {% if required %}required{% endif %}>{{ value if value is not none else '' }}</textarea>
+  <textarea id="f-{{ name }}" name="{{ name }}" rows="{{ rows }}" {% if required %}required{% endif %}{% if counter %} data-counter="{{ counter }}"{% endif %}>{{ value if value is not none else '' }}</textarea>
   {% if hint %}<p class="field-hint">{{ hint }}</p>{% endif %}
 </div>
 {% endmacro %}

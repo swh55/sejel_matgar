@@ -135,7 +135,7 @@
       <div class="form-grid">
         {{ textarea('other_flags', 'إشارات أخرى', store.get('other_flags', ''), rows=2, span=2) }}
         {{ textarea('benefit', 'الانتفاع', store.get('benefit', ''), rows=2) }}
-        {{ textarea('notes', 'الملاحظات', store.get('notes', ''), rows=3, span=2) }}
+        {{ textarea('notes', 'الملاحظات', store.get('notes', ''), rows=3, span=2, counter=20000) }}
       </div>
     </div>
   </section>

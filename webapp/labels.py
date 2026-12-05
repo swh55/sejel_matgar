@@ -124,6 +124,7 @@ ACTION_LABELS = {
     "correction_request_created": "طلب تصحيح",
     "correction_request_approved": "اعتماد تصحيح",
     "correction_request_rejected": "رفض تصحيح",
+    "backup": "نسخ احتياطي",
 }
 
 ACTION_TONES = {
@@ -149,7 +150,31 @@ ACTION_TONES = {
     "correction_request_created": "warning",
     "correction_request_approved": "ok",
     "correction_request_rejected": "danger",
+    "backup": "info",
 }
 
 STATUS_LABELS = {"pending": "قيد الانتظار", "approved": "معتمد", "rejected": "مرفوض"}
 STATUS_TONES = {"pending": "warning", "approved": "ok", "rejected": "danger"}
+
+# أسماء الأشهر القصيرة للتقارير والرسوم البيانية (التقويم الشرقي السوري)
+MONTH_LABELS = {
+    "01": "ك2", "02": "شبا", "03": "آذا", "04": "نيس", "05": "أيا", "06": "حزي",
+    "07": "تمو", "08": "آب", "09": "أيل", "10": "ت1", "11": "ت2", "12": "ك1",
+}
+
+MONTH_FULL = {
+    "01": "كانون الثاني", "02": "شباط", "03": "آذار", "04": "نيسان", "05": "أيار", "06": "حزيران",
+    "07": "تموز", "08": "آب", "09": "أيلول", "10": "تشرين الأول", "11": "تشرين الثاني", "12": "كانون الأول",
+}
+
+
+def month_label(ym: str) -> str:
+    """تحويل «2026-01» إلى «كانون الثاني 2026»."""
+    year, _, month = str(ym or "").partition("-")
+    return f"{MONTH_FULL.get(month, month)} {year}".strip()
+
+
+def month_short(ym: str) -> str:
+    """تحويل «2026-01» إلى «ك2 26» للاستخدام في الرسوم."""
+    year, _, month = str(ym or "").partition("-")
+    return f"{MONTH_LABELS.get(month, month)} {year[2:]}" if year else str(ym)

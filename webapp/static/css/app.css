@@ -2190,3 +2190,111 @@ img, svg { vertical-align: middle; }
     scroll-behavior: auto !important;
   }
 }
+
+/* ==========================================================================
+   إضافات الإصدار 2.3.0 — شارة القائمة، الرسم الشهري، العدّاد، مقياس القوة
+   ========================================================================== */
+
+/* شارة عدد طلبات التصحيح المعلّقة في القائمة الجانبية */
+.nav-item { position: relative; }
+.nav-badge {
+  position: absolute;
+  inset-inline-start: 10px;
+  top: 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--gold, #c9a227);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* رسم أعمدة شهري أفقي (اللوحة الرئيسية) */
+.colchart {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 160px;
+  padding-top: 6px;
+}
+.colchart-col {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 100%;
+}
+.colchart-bar {
+  width: 100%;
+  max-width: 34px;
+  border-radius: 6px 6px 2px 2px;
+  background: linear-gradient(180deg, var(--primary-2, #1d7359), var(--primary, #165c48));
+  min-height: 3px;
+  transition: height .3s ease;
+}
+.colchart-value {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-2, #3e4447);
+  line-height: 1;
+}
+.colchart-label {
+  font-size: 10px;
+  color: var(--muted, #6b7075);
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .colchart { height: 120px; gap: 3px; }
+  .colchart-label { font-size: 8.5px; transform: rotate(-45deg); transform-origin: top center; }
+}
+
+/* عدّاد أحرف الملاحظات */
+.char-counter {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--muted, #6b7075);
+  text-align: inline-end;
+}
+.char-counter.over { color: var(--danger, #b3372f); font-weight: 700; }
+
+/* مقياس قوة كلمة المرور */
+.strength {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.strength-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-3, #edeae2);
+  overflow: hidden;
+}
+.strength-fill {
+  height: 100%;
+  border-radius: 999px;
+  width: 0;
+  transition: width .25s ease, background .25s ease;
+}
+.strength-fill.s0, .strength-fill.s1 { background: var(--danger, #b3372f); }
+.strength-fill.s2 { background: var(--gold, #c9a227); }
+.strength-fill.s3 { background: #4e8a5f; }
+.strength-fill.s4 { background: var(--primary, #165c48); }
+.strength-label { font-size: 11.5px; font-weight: 600; color: var(--muted, #6b7075); min-width: 64px; }
+
+/* رأس جدول ثابت عند التمرير الطويل */
+.table-wrap--scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface-2, #f7f6f2);
+}

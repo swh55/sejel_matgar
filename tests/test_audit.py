@@ -8,7 +8,7 @@ from .conftest import create_store_payload, login
 
 
 def test_entry_sees_only_own_audit(svc):
-    entry_result = login(svc, "entry")
+    login(svc, "entry")
     created = svc.create_store(create_store_payload())["store"]
     svc.update_store(created["id"], {"expected_row_version": 1, "owner": "مالك معدل"})
 

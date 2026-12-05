@@ -2,6 +2,17 @@
 
 تُحفظ في ملف JSON واحد بجوار قاعدة البيانات عند التشغيل من المصدر،
 وفي %APPDATA%\\SejelMatgar عند التشغيل من ملف EXE.
+
+يمكن تجاوز القيم بمتغيرات البيئة دون تعديل الملف:
+  SEJEL_DB            مسار قاعدة البيانات
+  SEJEL_PORT          منفذ الاستماع
+  SEJEL_HOST          عنوان الاستماع (افتراضي 0.0.0.0)
+  SEJEL_SECRET        مفتاح الجلسة
+  SEJEL_SESSION_HOURS عمر الجلسة بالساعات
+  SEJEL_COOKIE_SECURE إرسال كوكي الجلسة عبر HTTPS فقط (true/false)
+  SEJEL_BACKUP_KEEP   عدد النسخ الاحتياطية المحفوظة
+  SEJEL_LOG           مسار ملف سجل الأحداث
+  SEJEL_IDLE_LOGOUT   دقائق الخمول قبل الخروج التلقائي (0 = معطَّل)
 """
 from __future__ import annotations
 
@@ -13,6 +24,32 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+DEFAULTS: dict = {
+    "db_path": None,  # يُملأ لاحقًا وفق بيئة التشغيل
+    "port": 5000,
+    "host": "0.0.0.0",
+    "machine_name": "",
+    "session_hours": 12,
+    "cookie_secure": False,
+    "backup_keep": 20,
+    "log_file": "",
+    "login_rate_limit": "10/300",
+    "idle_logout_minutes": 0,
+}
+
+ENV_MAP: dict[str, str] = {
+    "db_path": "SEJEL_DB",
+    "port": "SEJEL_PORT",
+    "host": "SEJEL_HOST",
+    "secret_key": "SEJEL_SECRET",
+    "session_hours": "SEJEL_SESSION_HOURS",
+    "cookie_secure": "SEJEL_COOKIE_SECURE",
+    "backup_keep": "SEJEL_BACKUP_KEEP",
+    "log_file": "SEJEL_LOG",
+    "login_rate_limit": "SEJEL_RATE_LIMIT",
+    "idle_logout_minutes": "SEJEL_IDLE_LOGOUT",
+}
 
 
 def is_frozen() -> bool:
@@ -47,8 +84,41 @@ def new_secret_key() -> str:
     return secrets.token_hex(32)
 
 
+def _env_value(key: str):
+    """قراءة متغير البيئة المقابل للإعداد مع تحويل النوع."""
+    env_name = ENV_MAP.get(key)
+    if not env_name:
+        return None
+    raw = os.getenv(env_name)
+    if raw is None or raw == "":
+        return None
+    if key == "port":
+        try:
+            return int(raw)
+        except ValueError:
+            return None
+    if key == "session_hours":
+        try:
+            return max(1, int(raw))
+        except ValueError:
+            return None
+    if key == "backup_keep":
+        try:
+            return max(1, int(raw))
+        except ValueError:
+            return None
+    if key == "idle_logout_minutes":
+        try:
+            return max(0, int(raw))
+        except ValueError:
+            return None
+    if key == "cookie_secure":
+        return raw.strip().lower() in ("1", "true", "yes", "on")
+    return raw
+
+
 def load_settings(overrides: dict | None = None) -> dict:
-    """قراءة الإعدادات وإنشاء ما ينقصها (مفتاح جلسة عشوائي، منفذ، جهاز)."""
+    """قراءة الإعدادات: الملف ثم متغيرات البيئة ثم القيم الافتراضية."""
     path = settings_path()
     data: dict = {}
     if path.exists():
@@ -57,8 +127,17 @@ def load_settings(overrides: dict | None = None) -> dict:
         except (json.JSONDecodeError, OSError):
             data = {}
     data.setdefault("db_path", str(default_db_path()))
-    data.setdefault("port", 5000)
     data.setdefault("machine_name", socket.gethostname() or "PC")
+    for key, default in DEFAULTS.items():
+        data.setdefault(key, default)
+    data.setdefault("port", 5000)
+
+    # متغيرات البيئة تتقدم على الملف (للنشر السريع دون تعديل الملفات)
+    for key in ENV_MAP:
+        value = _env_value(key)
+        if value is not None:
+            data[key] = value
+
     if not data.get("secret_key"):
         data["secret_key"] = new_secret_key()
     if not path.exists():

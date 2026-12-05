@@ -66,6 +66,23 @@
   </div>
 </section>
 
+{% if summary.by_governorate %}
+<section class="card">
+  <div class="card-head">
+    <div><h2>توزيع المتاجر حسب المحافظة</h2><p class="muted">أعلى 8 محافظات تسجيلًا</p></div>
+  </div>
+  <div class="card-body">
+    {% for governorate, count in summary.by_governorate.items() %}
+      <div class="bar-row">
+        <span class="bar-label">{{ governorate }}</span>
+        <div class="bar-track"><div class="bar-fill" style="width: {{ (count * 100 / summary.total_stores) if summary.total_stores else 0 }}%"></div></div>
+        <span class="bar-value">{{ count }}</span>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 <section class="card">
   <div class="card-head"><div><h2>المتاجر المضافة خلال فترة</h2><p class="muted">احسب عدد السجلات المضافة بين تاريخين</p></div></div>
   <div class="card-body">

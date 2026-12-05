@@ -828,4 +828,104 @@
       }
     }
   });
+
+  /* ------------------------------------------- أزرار الطباعة (متوافقة مع CSP) */
+  var printBtn = document.querySelector("[data-print]");
+  if (printBtn) printBtn.addEventListener("click", function () { window.print(); });
+  var closeWinBtn = document.querySelector("[data-close-window]");
+  if (closeWinBtn) closeWinBtn.addEventListener("click", function () { window.close(); });
+
+  /* ------------------------------------------------ عدّاد أحرف الملاحظات */
+  document.querySelectorAll("textarea[data-counter]").forEach(function (area) {
+    var max = parseInt(area.getAttribute("data-counter"), 10) || 20000;
+    var counter = document.createElement("span");
+    counter.className = "char-counter";
+    area.insertAdjacentElement("afterend", counter);
+    var update = function () {
+      var length = area.value.length;
+      counter.textContent = length.toLocaleString("ar") + " / " + max.toLocaleString("ar") + " حرف";
+      counter.classList.toggle("over", length > max);
+    };
+    area.addEventListener("input", update);
+    update();
+  });
+
+  /* ------------------------------------------------ مقياس قوة كلمة المرور */
+  document.querySelectorAll("input[data-strength]").forEach(function (input) {
+    var meter = document.getElementById("strength-meter");
+    var fill = document.getElementById("strength-fill");
+    var label = document.getElementById("strength-label");
+    if (!meter || !fill || !label) return;
+    var score = function (value) {
+      var points = 0;
+      if (value.length >= 8) points += 1;
+      if (value.length >= 12) points += 1;
+      if (/[A-Za-z\u0600-\u06FF]/.test(value) && /\d/.test(value)) points += 1;
+      if (/[^A-Za-z0-9\u0600-\u06FF]/.test(value)) points += 1;
+      return Math.min(4, points);
+    };
+    var levels = [
+      { cls: "s0", text: "ضعيفة جدًا" },
+      { cls: "s1", text: "ضعيفة" },
+      { cls: "s2", text: "متوسطة" },
+      { cls: "s3", text: "جيدة" },
+      { cls: "s4", text: "قوية" }
+    ];
+    input.addEventListener("input", function () {
+      var value = input.value || "";
+      if (!value) { meter.hidden = true; return; }
+      meter.hidden = false;
+      var index = score(value);
+      fill.className = "strength-fill " + levels[index].cls;
+      fill.style.width = (index * 25) + "%";
+      label.textContent = levels[index].text;
+    });
+  });
+
+  /* ------------------------------------------ تحذير مغادرة نموذج غير محفوظ */
+  ["store-form", "edit-form"].forEach(function (formId) {
+    var form = document.getElementById(formId);
+    if (!form) return;
+    var dirty = false;
+    form.addEventListener("input", function () { dirty = true; });
+    form.addEventListener("change", function () { dirty = true; });
+    form.addEventListener("submit", function () { dirty = false; });
+    window.addEventListener("beforeunload", function (event) {
+      if (dirty) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    });
+  });
+
+  /* ----------------------------------------------- خروج تلقائي بعد الخمول */
+  (function initIdleLogout() {
+    var meta = document.querySelector('meta[name="idle-logout"]');
+    if (!meta) return;
+    var minutes = parseInt(meta.getAttribute("content"), 10);
+    if (!minutes || minutes < 1) return;
+    var limit = minutes * 60 * 1000;
+    var warnAt = limit - 120000; // تحذير قبل دقيقتين
+    var lastActivity = Date.now();
+    var warned = false;
+    var reset = function () {
+      lastActivity = Date.now();
+      warned = false;
+    };
+    ["click", "keydown", "mousemove", "touchstart", "scroll"].forEach(function (name) {
+      document.addEventListener(name, reset, { passive: true });
+    });
+    setInterval(function () {
+      var idle = Date.now() - lastActivity;
+      if (idle >= limit) {
+        api("/logout", { method: "POST" })
+          .catch(function () {})
+          .then(function () { window.location.href = "/login"; });
+      } else if (idle >= warnAt && !warned) {
+        warned = true;
+        var remaining = Math.max(1, Math.round((limit - idle) / 60000));
+        toast("ستنتهي جلستك خلال " + remaining + " دقيقة بسبب عدم النشاط — حرّك الفأرة للمتابعة.", "error");
+      }
+    }, 30000);
+  })();
 })();

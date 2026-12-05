@@ -4,6 +4,8 @@
 """
 from __future__ import annotations
 
+import contextlib
+
 NEW_STORE_COLUMNS: dict[str, str] = {
     "owner_type": "TEXT NOT NULL DEFAULT ''",
     "owner_doc_type": "TEXT NOT NULL DEFAULT ''",
@@ -87,6 +89,64 @@ TABLES_SQL = (
     )
     """,
     "CREATE INDEX IF NOT EXISTS idx_legal_actions_store ON store_legal_actions (store_id)",
+)
+
+# فهارس إضافية تُطبَّق على القواعد القديمة والجديدة (آمنة للتكرار)
+EXTRA_INDEXES_SQL = (
+    "CREATE INDEX IF NOT EXISTS idx_stores_folder ON stores (folder)",
+    "CREATE INDEX IF NOT EXISTS idx_stores_neighborhood ON stores (neighborhood)",
+    "CREATE INDEX IF NOT EXISTS idx_stores_cr_status ON stores (commercial_register_status)",
+    "CREATE INDEX IF NOT EXISTS idx_audit_employee_name ON audit_log (employee_name)",
+    "CREATE INDEX IF NOT EXISTS idx_cr_requested_by ON correction_requests (requested_by, status)",
+    "CREATE INDEX IF NOT EXISTS idx_audit_occurred_at ON audit_log (occurred_at)",
+    "CREATE INDEX IF NOT EXISTS idx_audit_store_number ON audit_log (store_number)",
+    "CREATE INDEX IF NOT EXISTS idx_stores_created_at ON stores (created_at)",
+)
+
+# جدول سجل التغييرات بنسخته المحدَّثة — يسمح بفعل «backup»
+AUDIT_TABLE_SQL = """
+CREATE TABLE audit_log_v2 (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    occurred_at     TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    employee_id     INTEGER,
+    employee_name   TEXT NOT NULL DEFAULT '',
+    action          TEXT NOT NULL CHECK (action IN (
+                        'insert', 'update', 'correction', 'deactivate',
+                        'blocked_delete', 'blocked_identity_edit', 'blocked_duplicate',
+                        'login', 'login_failed', 'logout',
+                        'export', 'import', 'import_batch',
+                        'permission_denied',
+                        'password_change', 'password_reset',
+                        'employee_create', 'employee_disable', 'employee_enable',
+                        'correction_request_created',
+                        'correction_request_approved',
+                        'correction_request_rejected',
+                        'backup')),
+    table_name      TEXT NOT NULL DEFAULT '',
+    store_id        INTEGER,
+    store_number    TEXT,
+    registry_id     INTEGER,
+    field           TEXT,
+    old_value       TEXT,
+    new_value       TEXT,
+    reason          TEXT,
+    machine_name    TEXT,
+    app_name        TEXT,
+    details_json    TEXT
+)
+"""
+
+AUDIT_TRIGGERS_SQL = (
+    """CREATE TRIGGER trg_audit_no_update
+    BEFORE UPDATE ON audit_log
+    BEGIN
+        SELECT RAISE(ABORT, 'سجل التغييرات للإضافة فقط ولا يقبل التعديل');
+    END""",
+    """CREATE TRIGGER trg_audit_no_delete
+    BEFORE DELETE ON audit_log
+    BEGIN
+        SELECT RAISE(ABORT, 'سجل التغييرات للإضافة فقط ولا يقبل الحذف');
+    END""",
 )
 
 SEED_LISTS: dict[str, list[str]] = {
@@ -175,10 +235,14 @@ LIST_TITLES: dict[str, str] = {
 
 
 def ensure_schema(db) -> None:
-    """إضافة الجداول والحقول الناقصة وبذر قوائم القيم (آمن للتكرار)."""
+    """إضافة الجداول والحقول والفهارس الناقصة وبذر قوائم القيم (آمن للتكرار)."""
     for statement in TABLES_SQL:
         db.conn.execute(statement)
+    for statement in EXTRA_INDEXES_SQL:
+        db.conn.execute(statement)
     db.conn.commit()
+
+    upgrade_audit_action_check(db)
 
     existing = {row["name"] for row in db.query("PRAGMA table_info(stores)")}
     for column, definition in NEW_STORE_COLUMNS.items():
@@ -186,6 +250,44 @@ def ensure_schema(db) -> None:
             db.execute(f"ALTER TABLE stores ADD COLUMN {column} {definition}")
 
     seed_value_lists(db)
+
+
+def upgrade_audit_action_check(db) -> bool:
+    """ترقية قيد CHECK في سجل التغييرات لقبول فعل «backup» للقواعد القديمة.
+
+    إعادة بناء معاملاتية للجدول: تُنسخ كل الأسطر كما هي ثم يعاد إنشاء
+    مشغّلي الحماية (للإضافة فقط). إن فشلت الترقية لأي سبب تُلغى كاملة
+    ويستمر النظام بالقيد القديم (يُسجَّل فعل backup عندئذٍ كـ export).
+    """
+    row = db.one("SELECT sql FROM sqlite_master WHERE type='table' AND name='audit_log'")
+    if row is None or "'backup'" in (row["sql"] or ""):
+        db.audit_supports_backup = True
+        return True
+    conn = db.conn
+    try:
+        conn.execute("PRAGMA foreign_keys=OFF")
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(AUDIT_TABLE_SQL)
+        conn.execute("INSERT INTO audit_log_v2 SELECT * FROM audit_log")
+        conn.execute("DROP TABLE audit_log")
+        conn.execute("ALTER TABLE audit_log_v2 RENAME TO audit_log")
+        for statement in AUDIT_TRIGGERS_SQL:
+            conn.execute(statement)
+        conn.commit()
+        db.audit_supports_backup = True
+    except Exception:
+        try:
+            conn.rollback()
+            conn.execute("DROP TABLE IF EXISTS audit_log_v2")
+            conn.commit()
+        except Exception:
+            pass
+        db.audit_supports_backup = False
+        return False
+    finally:
+        with contextlib.suppress(Exception):
+            conn.execute("PRAGMA foreign_keys=ON")
+    return True
 
 
 def seed_value_lists(db) -> None:

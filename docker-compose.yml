@@ -1,0 +1,17 @@
+services:
+  sejel:
+    build: .
+    container_name: sejel-matgar
+    ports:
+      - "5000:5000"
+    volumes:
+      - sejel_data:/app/database
+    environment:
+      - SEJEL_PORT=5000
+      # - SEJEL_SESSION_HOURS=12
+      # - SEJEL_BACKUP_KEEP=20
+      # - SEJEL_IDLE_LOGOUT_MINUTES=45
+    restart: unless-stopped
+
+volumes:
+  sejel_data:
