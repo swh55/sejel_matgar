@@ -1,0 +1,116 @@
+<div id="legal-panel">
+  <span id="legal-count" hidden>{{ legal_actions|length }}</span>
+  {% if error %}
+    <div class="alert alert-error">
+      <svg class="icon"><use href="#i-alert"/></svg><span>{{ error }}</span>
+    </div>
+  {% endif %}
+
+  <details class="legal-add">
+    <summary>
+      <svg class="icon"><use href="#i-plus"/></svg>
+      إضافة إجراء قانوني
+    </summary>
+    <form class="form-grid"
+          hx-post="{{ url_for('stores.add_legal_action', store_id=store.id) }}"
+          hx-target="#legal-panel" hx-swap="outerHTML">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <div class="field">
+        <label for="legal-category">الفئة</label>
+        <select id="legal-category" name="category" required>
+          <option value="insurance">التأمين</option>
+          <option value="seizure">الحجز</option>
+          <option value="lawsuit">إشارات الدعوى</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="legal-action-type">نوع الإجراء</label>
+        <select id="legal-action-type" name="action_type">
+          {% for action_type in list_values('legal_action_types') %}
+            <option value="{{ action_type }}">{{ action_type }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="legal-date">تاريخ الإجراء</label>
+        <input id="legal-date" name="action_date" type="date">
+      </div>
+      <div class="field">
+        <label for="legal-basis">رقم الأساس</label>
+        <input id="legal-basis" name="basis_number" type="text">
+      </div>
+      <div class="field">
+        <label for="legal-year">العام</label>
+        <input id="legal-year" name="basis_year" type="text" inputmode="numeric">
+      </div>
+      <div class="field">
+        <label for="legal-authority">الجهة / المحكمة</label>
+        <input id="legal-authority" name="authority" type="text" list="dl-courts" autocomplete="off">
+        <datalist id="dl-courts">{% for court in list_values('courts') %}<option value="{{ court }}"></option>{% endfor %}</datalist>
+      </div>
+      <div class="field">
+        <label for="legal-beneficiary">الجهة المستفيدة</label>
+        <input id="legal-beneficiary" name="beneficiary" type="text" list="dl-banks" autocomplete="off">
+        <datalist id="dl-banks">{% for bank in list_values('banks') %}<option value="{{ bank }}"></option>{% endfor %}</datalist>
+      </div>
+      <div class="field">
+        <label for="legal-book">رقم الكتاب</label>
+        <input id="legal-book" name="book_number" type="text">
+      </div>
+      <div class="field">
+        <label for="legal-book-date">تاريخ الكتاب</label>
+        <input id="legal-book-date" name="book_date" type="date">
+      </div>
+      <div class="field">
+        <label for="legal-amount">المبلغ (اختياري)</label>
+        <input id="legal-amount" name="amount" type="text">
+      </div>
+      <div class="field span-2">
+        <label for="legal-notes">ملاحظات</label>
+        <textarea id="legal-notes" name="notes" rows="2"></textarea>
+      </div>
+      <div class="form-actions span-2">
+        <button class="btn btn-primary" type="submit">
+          <svg class="icon"><use href="#i-check"/></svg> إضافة الإجراء
+        </button>
+      </div>
+    </form>
+  </details>
+
+  <div class="legal-list">
+    {% for action in legal_actions %}
+      <div class="legal-item tone-{{ action.category }}">
+        <div class="legal-head">
+          <span class="badge {{ 'info' if action.category == 'insurance' else ('danger' if action.category == 'seizure' else 'warning') }}">
+            {{ action.category_label }}
+          </span>
+          <strong>{{ action.action_type }}</strong>
+          {% if action.action_date %}<time>{{ action.action_date }}</time>{% endif %}
+          {% if can('delete_legal_actions') %}
+          <button class="icon-btn danger sm" type="button"
+                  hx-post="{{ url_for('stores.delete_legal_action', store_id=store.id, action_id=action.id) }}"
+                  hx-target="#legal-panel" hx-swap="outerHTML" title="حذف الإجراء">
+            <svg class="icon"><use href="#i-x"/></svg>
+          </button>
+          {% endif %}
+        </div>
+        <p>
+          {% if action.basis_number %}رقم أساس {{ action.basis_number }}{% endif %}
+          {% if action.basis_year %} لعام {{ action.basis_year }}{% endif %}
+          {% if action.authority %} — {{ action.authority }}{% endif %}
+          {% if action.beneficiary %} — لصالح {{ action.beneficiary }}{% endif %}
+          {% if action.book_number %} — الكتاب رقم {{ action.book_number }}{% endif %}
+          {% if action.book_date %} تاريخ {{ action.book_date }}{% endif %}
+          {% if action.amount %} — مبلغ {{ action.amount }}{% endif %}
+          {% if action.notes %}<span class="muted">({{ action.notes }})</span>{% endif %}
+        </p>
+      </div>
+    {% else %}
+      <div class="empty">
+        <svg class="icon"><use href="#i-shield"/></svg>
+        <h3>لا توجد إجراءات قانونية</h3>
+        <p>أضف تأمينًا أو حجزًا أو إشارة دعوى عند الحاجة.</p>
+      </div>
+    {% endfor %}
+  </div>
+</div>

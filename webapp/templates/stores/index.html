@@ -66,6 +66,14 @@
       <input id="commercial_register_number" name="commercial_register_number" type="text" value="{{ filters.get('commercial_register_number', '') }}">
     </div>
     <div class="field">
+      <label for="folder">مجلد</label>
+      <input id="folder" name="folder" type="text" value="{{ filters.get('folder', '') }}" placeholder="مثال: 208" inputmode="numeric">
+    </div>
+    <div class="field">
+      <label for="neighborhood">الحي</label>
+      <input id="neighborhood" name="neighborhood" type="text" value="{{ filters.get('neighborhood', '') }}" placeholder="جزء من اسم الحي">
+    </div>
+    <div class="field">
       <label for="date_from">من تاريخ</label>
       <input id="date_from" name="date_from" type="date" value="{{ filters.get('date_from', '') }}">
     </div>

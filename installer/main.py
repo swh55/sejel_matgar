@@ -32,7 +32,7 @@ from webapp.settings import (
 )
 
 APP_TITLE = "نظام سجل المتجر"
-REGISTRY = "أمانة السجل التجاري بحلب"
+REGISTRY = "مديرية الشركات في حلب"
 
 NAVY = "#0d2a4a"
 NAVY_LIGHT = "#17456f"
@@ -334,7 +334,7 @@ class InstallerApp(tk.Tk):
         self.log.pack(fill="both", expand=True, padx=10, pady=(2, 10))
 
         self.footer.config(
-            text=f"قاعدة البيانات: {self.settings['db_path']} — المنفذ {self.settings['port']}"
+            text=f"قاعدة البيانات: {self.settings['db_path']} — المنفذ {self.settings['port']} — برمجة: م. عبدالله المبارك / داتا سكوب"
         )
         self._log("النظام جاهز. اضغط «تشغيل الخادم» لبدء العمل.")
 

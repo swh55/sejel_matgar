@@ -9,7 +9,9 @@
 <div class="sheet">
   <header class="sheet-head">
     <div class="sheet-brand">
-      <div class="sheet-emblem">س</div>
+      <div class="sheet-emblem">
+        <img src="{{ url_for('static', filename='img/logo.png') }}" alt="شعار مديرية الشركات">
+      </div>
       <div>
         <div class="sheet-registry">الجمهورية العربية السورية</div>
         <div class="sheet-office">{{ registry_name }}</div>
@@ -38,24 +40,52 @@
   <section class="sheet-section">
     <h2>ثانيًا: الملكية والاستثمار والسجل التجاري</h2>
     <div class="sheet-grid">
-      {% for field in ('owner', 'owner_id_date', 'investors', 'investors_id_date', 'commercial_register_number', 'commercial_register_date') %}
-        <div class="sheet-row {{ 'wide' if field in ('owner', 'investors') else '' }}">
-          <span>{{ field_labels[field] }}</span>
-          <strong>{{ store.get(field) or '—' }}</strong>
-        </div>
-      {% endfor %}
+      <div class="sheet-row wide"><span>نوع الكيان:</span><strong>{{ store.owner_type or '—' }}</strong></div>
+      <div class="sheet-row wide"><span>صاحب المتجر:</span><strong>{{ store.owner or '—' }}</strong></div>
+      <div class="sheet-row"><span>نوع وثيقة المالك:</span><strong>{{ store.owner_doc_type or '—' }}</strong></div>
+      <div class="sheet-row"><span>جهة الإصدار:</span><strong>{{ store.owner_doc_authority or '—' }}</strong></div>
+      <div class="sheet-row"><span>رقم الوثيقة:</span><strong>{{ store.owner_doc_number or '—' }}</strong></div>
+      <div class="sheet-row"><span>تاريخ الوثيقة:</span><strong>{{ store.owner_doc_date or '—' }}</strong></div>
+      {% if store.owner_doc_notes %}
+      <div class="sheet-row wide"><span>ملاحظات الوثيقة:</span><strong>{{ store.owner_doc_notes }}</strong></div>
+      {% endif %}
+      {% if store.owner_id_date %}
+      <div class="sheet-row wide"><span>ملخص الثبوتية:</span><strong>{{ store.owner_id_date }}</strong></div>
+      {% endif %}
+      {% if store.investor_is_owner in (1, '1', True) %}
+      <div class="sheet-row wide"><span>المستثمر:</span><strong>نفسه — المالك هو المستثمر</strong></div>
+      <div class="sheet-row wide"><span>ثبوتية المستثمر:</span><strong>نفس معلومات المالك</strong></div>
+      {% else %}
+      <div class="sheet-row wide"><span>المستثمر:</span><strong>{{ store.investors or '—' }}</strong></div>
+      <div class="sheet-row"><span>نوع الوثيقة / العقد:</span><strong>{{ store.investor_doc_type or '—' }}</strong></div>
+      <div class="sheet-row"><span>رقم الوثيقة / العقد:</span><strong>{{ store.investor_doc_number or '—' }}</strong></div>
+      <div class="sheet-row"><span>تاريخ الوثيقة / العقد:</span><strong>{{ store.investor_doc_date or '—' }}</strong></div>
+      <div class="sheet-row"><span>مدة الإيجار:</span><strong>{{ store.investor_lease_duration or '—' }}</strong></div>
+      <div class="sheet-row"><span>من:</span><strong>{{ store.investor_lease_from or '—' }}</strong></div>
+      <div class="sheet-row"><span>إلى:</span><strong>{{ store.investor_lease_to or '—' }}</strong></div>
+      <div class="sheet-row"><span>جهة الإصدار:</span><strong>{{ store.investor_doc_authority or '—' }}</strong></div>
+      {% endif %}
+      <div class="sheet-row"><span>حالة السجل التجاري:</span><strong>{{ store.commercial_register_status or ('مسجل' if store.commercial_register_number else '—') }}</strong></div>
+      <div class="sheet-row"><span>رقم السجل التجاري:</span><strong>{{ store.commercial_register_number or '—' }}</strong></div>
+      <div class="sheet-row"><span>تاريخ السجل التجاري:</span><strong>{{ store.commercial_register_date or '—' }}</strong></div>
     </div>
   </section>
 
   <section class="sheet-section">
-    <h2>ثالثًا: الوصف والإشارات</h2>
+    <h2>ثالثًا: الوصف والإدارة</h2>
     <div class="sheet-grid">
-      {% for field in ('store_type', 'folder', 'store_date', 'store_elements', 'store_branches', 'managers_and_authorized', 'governorate', 'notes') %}
-        <div class="sheet-row {{ 'wide' if field in ('store_elements', 'managers_and_authorized', 'notes') else '' }}">
-          <span>{{ field_labels[field] }}</span>
-          <strong>{{ store.get(field) or '—' }}</strong>
-        </div>
-      {% endfor %}
+      <div class="sheet-row"><span>نوع عنصر المتجر:</span><strong>{{ store.store_elements_type or '—' }}</strong></div>
+      <div class="sheet-row"><span>رقم العنصر:</span><strong>{{ store.store_elements_number or '—' }}</strong></div>
+      <div class="sheet-row"><span>تاريخ العنصر:</span><strong>{{ store.store_elements_date or '—' }}</strong></div>
+      <div class="sheet-row"><span>جهة الإصدار:</span><strong>{{ store.store_elements_authority or '—' }}</strong></div>
+      <div class="sheet-row"><span>نوع الفرع:</span><strong>{{ store.branch_type or '—' }}</strong></div>
+      <div class="sheet-row"><span>رقم الفرع:</span><strong>{{ store.branch_number or '—' }}</strong></div>
+      <div class="sheet-row"><span>محافظة الفرع:</span><strong>{{ store.branch_governorate or '—' }}</strong></div>
+      <div class="sheet-row"><span>الصفة:</span><strong>{{ store.manager_capacity or '—' }}</strong></div>
+      <div class="sheet-row"><span>اسم المدير:</span><strong>{{ store.manager_name or '—' }}</strong></div>
+      <div class="sheet-row"><span>مدة الولاية:</span><strong>{{ store.manager_term or '—' }}</strong></div>
+      <div class="sheet-row"><span>تاريخ بدء الولاية:</span><strong>{{ store.manager_start_date or '—' }}</strong></div>
+      <div class="sheet-row wide"><span>الملاحظات:</span><strong>{{ store.notes or '—' }}</strong></div>
     </div>
     <table class="sheet-flags">
       <thead><tr><th>نوع الإشارة</th><th>النص</th></tr></thead>
@@ -63,17 +93,44 @@
         {% for field in flag_fields %}
           <tr><td>{{ field_labels[field] }}</td><td>{{ store.get(field) or 'بدون إشارة' }}</td></tr>
         {% endfor %}
+        <tr><td>إشارات أخرى</td><td>{{ store.other_flags or 'بدون إشارة' }}</td></tr>
       </tbody>
     </table>
   </section>
 
+  {% if legal_actions %}
+  <section class="sheet-section">
+    <h2>رابعًا: الإجراءات القانونية</h2>
+    <table class="sheet-flags">
+      <thead><tr><th>الفئة</th><th>الإجراء</th><th>التاريخ</th><th>التفاصيل</th></tr></thead>
+      <tbody>
+        {% for action in legal_actions %}
+          <tr>
+            <td>{{ action.category_label }}</td>
+            <td>{{ action.action_type }}</td>
+            <td>{{ action.action_date or '—' }}</td>
+            <td>
+              {% if action.basis_number %}أساس {{ action.basis_number }}{% endif %}
+              {% if action.basis_year %} لعام {{ action.basis_year }}{% endif %}
+              {% if action.authority %} — {{ action.authority }}{% endif %}
+              {% if action.beneficiary %} — لصالح {{ action.beneficiary }}{% endif %}
+              {% if action.book_number %} — كتاب {{ action.book_number }}{% endif %}
+              {% if action.notes %} — {{ action.notes }}{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+
   <footer class="sheet-foot">
     <div class="signature">
-      <span>الموظف المسؤول</span>
+      <span>الموظف المسؤول — مديرية الشركات في حلب</span>
       <div class="sig-line"></div>
     </div>
     <div class="stamp">
-      <span>ختم الأمانة</span>
+      <span>ختم المديرية</span>
     </div>
   </footer>
 </div>

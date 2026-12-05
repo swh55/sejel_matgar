@@ -64,6 +64,37 @@ CREATE TABLE IF NOT EXISTS stores (
     notes                           TEXT NOT NULL DEFAULT '',
     governorate                     TEXT NOT NULL DEFAULT '',
 
+    -- حقول منظمة لتسهيل الإدخال والمراجعة
+    owner_type                      TEXT NOT NULL DEFAULT '',
+    owner_doc_type                  TEXT NOT NULL DEFAULT '',
+    owner_doc_authority             TEXT NOT NULL DEFAULT '',
+    owner_doc_number                TEXT NOT NULL DEFAULT '',
+    owner_doc_date                  TEXT NOT NULL DEFAULT '',
+    owner_doc_notes                 TEXT NOT NULL DEFAULT '',
+    minutes_suffix                  TEXT NOT NULL DEFAULT '',
+    subdivision_suffix              TEXT NOT NULL DEFAULT '',
+    street_type                     TEXT NOT NULL DEFAULT '',
+    commercial_register_status      TEXT NOT NULL DEFAULT '',
+    investor_is_owner               INTEGER NOT NULL DEFAULT 0,
+    investor_doc_type               TEXT NOT NULL DEFAULT '',
+    investor_doc_number             TEXT NOT NULL DEFAULT '',
+    investor_doc_date               TEXT NOT NULL DEFAULT '',
+    investor_lease_duration         TEXT NOT NULL DEFAULT '',
+    investor_lease_from             TEXT NOT NULL DEFAULT '',
+    investor_lease_to               TEXT NOT NULL DEFAULT '',
+    investor_doc_authority          TEXT NOT NULL DEFAULT '',
+    store_elements_type             TEXT NOT NULL DEFAULT '',
+    store_elements_number           TEXT NOT NULL DEFAULT '',
+    store_elements_date             TEXT NOT NULL DEFAULT '',
+    store_elements_authority        TEXT NOT NULL DEFAULT '',
+    branch_type                     TEXT NOT NULL DEFAULT '',
+    branch_number                   TEXT NOT NULL DEFAULT '',
+    branch_governorate              TEXT NOT NULL DEFAULT '',
+    manager_capacity                TEXT NOT NULL DEFAULT '',
+    manager_name                    TEXT NOT NULL DEFAULT '',
+    manager_term                    TEXT NOT NULL DEFAULT '',
+    manager_start_date              TEXT NOT NULL DEFAULT '',
+
     -- أعمدة النظام
     location_fingerprint            TEXT NOT NULL DEFAULT '',
     address_norm                    TEXT NOT NULL DEFAULT '',
@@ -186,3 +217,57 @@ CREATE TABLE IF NOT EXISTS import_jobs (
     report_path   TEXT,
     created_at    TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
+
+
+-- قوائم القيم القابلة للتعديل من قبل المدير
+CREATE TABLE IF NOT EXISTS value_lists (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    list_key    TEXT NOT NULL,
+    value       TEXT NOT NULL,
+    label       TEXT NOT NULL DEFAULT '',
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    is_active   INTEGER NOT NULL DEFAULT 1,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    UNIQUE (list_key, value)
+);
+
+CREATE INDEX IF NOT EXISTS idx_value_lists_key ON value_lists (list_key, sort_order);
+
+-- مرفقات السجلات: تُحفظ الملفات في مجلد attachments/رقم_المتجر
+CREATE TABLE IF NOT EXISTS store_attachments (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    store_id        INTEGER NOT NULL,
+    original_name   TEXT NOT NULL,
+    stored_name     TEXT NOT NULL,
+    file_size       INTEGER NOT NULL DEFAULT 0,
+    mime_type       TEXT NOT NULL DEFAULT '',
+    uploaded_by     INTEGER,
+    uploaded_by_name TEXT NOT NULL DEFAULT '',
+    created_at      TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    CONSTRAINT fk_att_store FOREIGN KEY (store_id) REFERENCES stores (id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_attachments_store ON store_attachments (store_id);
+
+-- الإجراءات القانونية: تأمين، حجز، إشارات دعوى
+CREATE TABLE IF NOT EXISTS store_legal_actions (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    store_id        INTEGER NOT NULL,
+    category        TEXT NOT NULL CHECK (category IN ('insurance', 'seizure', 'lawsuit')),
+    action_type     TEXT NOT NULL DEFAULT 'وضع',
+    action_date     TEXT NOT NULL DEFAULT '',
+    basis_number    TEXT NOT NULL DEFAULT '',
+    basis_year      TEXT NOT NULL DEFAULT '',
+    authority       TEXT NOT NULL DEFAULT '',
+    beneficiary     TEXT NOT NULL DEFAULT '',
+    book_number     TEXT NOT NULL DEFAULT '',
+    book_date       TEXT NOT NULL DEFAULT '',
+    amount          TEXT NOT NULL DEFAULT '',
+    notes           TEXT NOT NULL DEFAULT '',
+    created_by      INTEGER,
+    created_by_name TEXT NOT NULL DEFAULT '',
+    created_at      TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    CONSTRAINT fk_legal_store FOREIGN KEY (store_id) REFERENCES stores (id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_legal_actions_store ON store_legal_actions (store_id);

@@ -48,7 +48,7 @@ python -m PyInstaller --noconfirm --clean --windowed --name SejelMatgar `
 - الناتج: `dist\SejelMatgar\SejelMatgar.exe` مع مجلد `_internal` الذي يحتوي المكتبات والقوالب والخطوط.
 - انقل **المجلد كاملًا** إلى جهاز المستخدم — لا يكفي ملف `exe` وحده.
 - ملفات SQL (المخطط والمشغّلات والفهارس) مضمّنة داخل البنية.
-- الخطوط العربية (IBM Plex Sans Arabic وNoto Kufi Arabic وNoto Naskh Arabic) مضمّنة داخل البنية، فلا يحتاج النظام إلى تثبيت خطوط.
+- الخطوط العربية (Readex Pro) مضمّنة داخل البنية، فلا يحتاج النظام إلى تثبيت خطوط.
 
 ## ملاحظات التوزيع
 

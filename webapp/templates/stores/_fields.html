@@ -1,0 +1,74 @@
+{# عناصر النماذج المشتركة بين معالج الإضافة وصفحة التحرير #}
+{% macro text(name, label, value='', type='text', placeholder='', required=False, hint='', span=1, inputmode='', list_id='', extra='') %}
+<div class="field {{ 'span-2' if span == 2 }}">
+  <label for="f-{{ name }}">{{ label }}{% if required %} <span class="req">*</span>{% endif %}</label>
+  <input id="f-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ value if value is not none else '' }}"
+         placeholder="{{ placeholder }}" {% if required %}required{% endif %}
+         {% if inputmode %}inputmode="{{ inputmode }}"{% endif %}
+         {% if list_id %}list="{{ list_id }}"{% endif %}
+         {% if extra %}{{ extra|safe }}{% endif %}>
+  {% if hint %}<p class="field-hint">{{ hint }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro select(name, label, options, value='', placeholder='— اختر —', required=False, span=1, hint='') %}
+<div class="field {{ 'span-2' if span == 2 }}">
+  <label for="f-{{ name }}">{{ label }}{% if required %} <span class="req">*</span>{% endif %}</label>
+  <select id="f-{{ name }}" name="{{ name }}" {% if required %}required{% endif %}>
+    <option value="">{{ placeholder }}</option>
+    {% if value and value not in options %}<option value="{{ value }}" selected>{{ value }}</option>{% endif %}
+    {% for option in options %}
+      <option value="{{ option }}" {% if option == value %}selected{% endif %}>{{ option }}</option>
+    {% endfor %}
+  </select>
+  {% if hint %}<p class="field-hint">{{ hint }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro combo(name, label, options, value='', placeholder='', required=False, span=1, hint='', extra='') %}
+<div class="field {{ 'span-2' if span == 2 }}">
+  <label for="f-{{ name }}">{{ label }}{% if required %} <span class="req">*</span>{% endif %}</label>
+  <input id="f-{{ name }}" name="{{ name }}" type="text" list="dl-{{ name }}"
+         value="{{ value if value is not none else '' }}" placeholder="{{ placeholder }}"
+         autocomplete="off" {% if required %}required{% endif %}
+         {% if extra %}{{ extra|safe }}{% endif %}>
+  <datalist id="dl-{{ name }}">
+    {% for option in options %}<option value="{{ option }}"></option>{% endfor %}
+  </datalist>
+  {% if hint %}<p class="field-hint">{{ hint }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro date(name, label, value='', span=1, hint='') %}
+<div class="field {{ 'span-2' if span == 2 }}">
+  <label for="f-{{ name }}">{{ label }}</label>
+  <input id="f-{{ name }}" name="{{ name }}" type="date" value="{{ value or '' }}">
+  {% if hint %}<p class="field-hint">{{ hint }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro textarea(name, label, value='', rows=2, span=1, hint='', required=False) %}
+<div class="field {{ 'span-2' if span == 2 }}">
+  <label for="f-{{ name }}">{{ label }}{% if required %} <span class="req">*</span>{% endif %}</label>
+  <textarea id="f-{{ name }}" name="{{ name }}" rows="{{ rows }}" {% if required %}required{% endif %}>{{ value if value is not none else '' }}</textarea>
+  {% if hint %}<p class="field-hint">{{ hint }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro checkbox(name, label, checked=False, value='1') %}
+<label class="check">
+  <input id="f-{{ name }}" type="checkbox" name="{{ name }}" value="{{ value }}" {% if checked %}checked{% endif %}>
+  <span>{{ label }}</span>
+</label>
+{% endmacro %}
+
+{% macro tags(name, label, value='', placeholder='أضف رقمًا أو مدى ثم اضغط Enter', span=2) %}
+<div class="field {{ 'span-2' if span == 2 }}">
+  <label for="f-{{ name }}">{{ label }}</label>
+  <div class="tag-input" data-tag-name="{{ name }}">
+    <input type="text" class="tag-entry" placeholder="{{ placeholder }}" autocomplete="off">
+  </div>
+  <input type="hidden" name="{{ name }}" id="f-{{ name }}" value="{{ value or '' }}">
+  <p class="field-hint">أرقام منفردة أو مدى مثل 37-38، ويُفصل بينها بعلامة «-».</p>
+</div>
+{% endmacro %}

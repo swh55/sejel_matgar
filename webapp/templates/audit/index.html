@@ -86,7 +86,7 @@
       <tbody>
       {% for item in items %}
         <tr>
-          <td class="nowrap">{{ item.occurred_at[:16].replace('T', ' ') }}</td>
+          <td class="nowrap">{{ item.occurred_at|dt }}</td>
           <td>{{ item.employee_name or 'النظام' }}</td>
           <td>
             <span class="badge {{ action_tones.get(item.action, 'info') if action_tones is defined else 'info' }}">

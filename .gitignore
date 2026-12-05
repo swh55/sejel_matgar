@@ -11,6 +11,7 @@ venv/
 *.db-shm
 backups/
 imports/
+attachments/
 database/*_config.json
 
 # بناء التطبيقات

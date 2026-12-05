@@ -16,7 +16,7 @@ APP_NAMES = {
 }
 
 REGISTRY_ID = 1
-REGISTRY_NAME = "أمانة السجل التجاري بحلب"
+REGISTRY_NAME = "مديرية الشركات في حلب"
 
 # سياسات عامة
 MAX_FAILED_ATTEMPTS = 2

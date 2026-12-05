@@ -1,24 +1,10 @@
 @font-face {
-  font-family: "IBM Plex Sans Arabic";
-  src: url("../fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");
-  font-weight: 400;
-}
-@font-face {
-  font-family: "IBM Plex Sans Arabic";
-  src: url("../fonts/IBMPlexSansArabic-SemiBold.ttf") format("truetype");
-  font-weight: 600;
-}
-@font-face {
-  font-family: "Noto Kufi Arabic";
-  src: url("../fonts/NotoKufiArabic.ttf") format("truetype");
-  font-weight: 400 900;
-}
-@font-face {
-  font-family: "Noto Naskh Arabic";
-  src: url("../fonts/NotoNaskhArabic.ttf") format("truetype");
-  font-weight: 400 700;
+  font-family: "Readex Pro";
+  src: url("../fonts/ReadexPro.ttf") format("truetype");
+  font-weight: 200 700;
   font-display: swap;
 }
+
 
 :root {
   --navy: #0d2a4a;
@@ -35,7 +21,7 @@ body {
   margin: 0;
   background: #eef1f6;
   color: var(--ink);
-  font-family: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+  font-family: "Readex Pro", "Segoe UI", Tahoma, sans-serif;
   font-size: 13.5px;
   line-height: 1.7;
   direction: rtl;
@@ -61,13 +47,14 @@ body {
 
 .sheet-brand { display: flex; align-items: center; gap: 14px; }
 .sheet-emblem {
-  width: 54px; height: 54px; border-radius: 14px;
-  background: var(--navy); color: var(--gold);
+  width: 62px; height: 46px; border-radius: 12px;
+  background: #1a1d1f;
   display: grid; place-items: center;
-  font-size: 28px; font-weight: 800;
+  padding: 6px;
 }
+.sheet-emblem img { width: 50px; height: 34px; object-fit: contain; }
 .sheet-registry { font-size: 11px; color: var(--muted); letter-spacing: .2px; }
-.sheet-office { font-family: "Noto Kufi Arabic", sans-serif; font-size: 18px; font-weight: 700; color: var(--navy); }
+.sheet-office { font-family: "Readex Pro", sans-serif; font-size: 18px; font-weight: 700; color: var(--navy); }
 .sheet-doc { font-size: 12px; color: var(--muted); }
 
 .sheet-meta { display: grid; gap: 4px; font-size: 12px; min-width: 170px; }
@@ -84,10 +71,10 @@ body {
 }
 
 .sheet-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 18px; }
-.sheet-row { display: flex; gap: 8px; font-size: 12.5px; padding: 2px 0; border-bottom: 1px dashed #eef1f6; }
+.sheet-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 2px 0; border-bottom: 1px dashed #eef1f6; }
 .sheet-row.wide { grid-column: span 2; }
-.sheet-row span { color: var(--muted); min-width: 105px; }
-.sheet-row strong { font-weight: 600; }
+.sheet-row span { color: var(--muted); min-width: 0; }
+.sheet-row strong { font-weight: 600; text-align: left; }
 
 .sheet-flags { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12.5px; }
 .sheet-flags th { background: #eef3fa; color: var(--navy); text-align: right; padding: 6px 8px; border: 1px solid var(--line); }

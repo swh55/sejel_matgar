@@ -117,6 +117,17 @@ def approve_request(svc, request_id: int, note: str = "") -> dict:
                    row_version = row_version + 1 WHERE id = ?""".format(req["field_name"]),
                 (req["proposed_value"], new_fingerprint, now_str(), store["id"]),
             )
+            if req["field_name"] != "address":
+                from .stores import compose_address
+
+                new_address = compose_address({**store, req["field_name"]: req["proposed_value"]})
+                if new_address and new_address != str(store["address"] or ""):
+                    conn.execute("UPDATE stores SET address = ? WHERE id = ?", (new_address, store["id"]))
+                    log(conn, svc.employee, "update", table_name="stores", store_id=store["id"],
+                        store_number=store["store_number"], field="address",
+                        old_value=store["address"], new_value=new_address,
+                        reason="تحديث العنوان تبعًا لتصحيح حقل الهوية",
+                        machine=svc.machine_name, app=svc.app_name)
             conn.execute("UPDATE identity_correction_grants SET used = 1 WHERE id = ?", (grant_id,))
             conn.execute(
                 """UPDATE correction_requests SET status = 'approved', reviewed_by = ?,

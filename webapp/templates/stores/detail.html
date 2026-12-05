@@ -18,11 +18,12 @@
         {% if store.is_active %}<span class="badge ok">نشط</span>{% else %}<span class="badge danger">مبطل</span>{% endif %}
         {% if store.store_type %}<span class="badge info">{{ store.store_type }}</span>{% endif %}
         {% if store.governorate %}<span class="badge muted">{{ store.governorate }}</span>{% endif %}
+        {% if store.folder %}<span class="badge flag">مجلد {{ store.folder }}</span>{% endif %}
       </div>
       <h2>{{ store.address }}</h2>
       <p class="muted">
-        أُضيف في {{ store.created_at[:16].replace('T', ' ') }} بواسطة {{ store.created_by_name or '—' }}
-        {% if not store.is_active and store.deactivated_at %} — أُبطل في {{ store.deactivated_at[:16].replace('T', ' ') }}{% endif %}
+        أُضيف في {{ store.created_at|dt }} بواسطة {{ store.created_by_name or '—' }}
+        {% if not store.is_active and store.deactivated_at %} — أُبطل في {{ store.deactivated_at|dt }}{% endif %}
       </p>
     </div>
   </div>
@@ -31,12 +32,9 @@
       <svg class="icon"><use href="#i-print"/></svg> طباعة
     </a>
     {% if can('update_managed') and store.is_active %}
-    <button class="btn btn-ghost" type="button" data-open-modal="edit-modal">
-      <svg class="icon"><use href="#i-edit"/></svg> تحرير
-    </button>
-    <button class="btn btn-ghost" type="button" data-open-modal="flags-modal">
-      <svg class="icon"><use href="#i-flag"/></svg> الإشارات
-    </button>
+    <a class="btn btn-ghost" href="{{ url_for('stores.edit', store_id=store.id) }}">
+      <svg class="icon"><use href="#i-edit"/></svg> تحرير البيانات
+    </a>
     {% endif %}
     {% if can('request_correction') and store.is_active %}
     <button class="btn btn-ghost" type="button" data-open-modal="correction-modal">
@@ -60,6 +58,8 @@
 
 <div class="tabs" role="tablist">
   <button class="tab active" type="button" data-tab="data" role="tab">بيانات المتجر</button>
+  <button class="tab" type="button" data-tab="legal" role="tab">الإجراءات القانونية <span class="tab-count" id="tab-count-legal">{{ legal_actions|length }}</span></button>
+  <button class="tab" type="button" data-tab="attachments" role="tab">المرفقات <span class="tab-count" id="tab-count-attachments">{{ attachments|length }}</span></button>
   <button class="tab" type="button" data-tab="timeline" role="tab">الخط الزمني <span class="tab-count">{{ timeline|length }}</span></button>
   <button class="tab" type="button" data-tab="corrections" role="tab">طلبات التصحيح <span class="tab-count">{{ corrections|length }}</span></button>
 </div>
@@ -69,46 +69,104 @@
     <div class="card">
       <div class="card-head"><h2>الهوية والعنوان</h2><span class="badge info">ثابتة</span></div>
       <div class="card-body detail-list">
-        {% for field in identity_fields %}
-          {% if field != 'store_number' %}
-            {{ detail_row(field_labels[field], store.get(field)) }}
-          {% endif %}
-        {% endfor %}
+        {{ detail_row('رقم المتجر', store.store_number) }}
+        {{ detail_row('مجلد', store.folder) }}
+        {{ detail_row('نوع المتجر', store.store_type) }}
+        {{ detail_row('تاريخه', store.store_date) }}
+        {{ detail_row('المحافظة', store.governorate) }}
+        {{ detail_row('المنطقة العقارية', store.real_estate_area) }}
+        {{ detail_row('الحي', store.neighborhood) }}
+        {{ detail_row('الشارع', store.street ~ (' — ' ~ store.street_type if store.street_type else '')) }}
+        {{ detail_row('البناء', store.building) }}
+        {{ detail_row('رقم المحضر', store.minutes_number ~ (' ' ~ store.minutes_suffix if store.minutes_suffix else '')) }}
+        {{ detail_row('رقم المقسم', store.subdivision_number ~ (' ' ~ store.subdivision_suffix if store.subdivision_suffix else '')) }}
+        {{ detail_row('الأبواب', store.doors, mono=True) }}
+        {{ detail_row('القطعة', store.plot) }}
+        {{ detail_row('العنوان التفصيلي', store.address) }}
       </div>
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>الملكية والاستثمار</h2></div>
+      <div class="card-head"><h2>الملكية</h2></div>
       <div class="card-body detail-list">
-        {% for field in ('owner', 'owner_id_date', 'investors', 'investors_id_date', 'commercial_register_number', 'commercial_register_date') %}
-          {{ detail_row(field_labels[field], store.get(field)) }}
-        {% endfor %}
+        {{ detail_row('نوع الكيان', store.owner_type) }}
+        {{ detail_row('صاحب المتجر', store.owner) }}
+        {{ detail_row('نوع وثيقة المالك', store.owner_doc_type) }}
+        {{ detail_row('جهة الإصدار', store.owner_doc_authority) }}
+        {{ detail_row('رقم الوثيقة', store.owner_doc_number) }}
+        {{ detail_row('تاريخ الوثيقة', store.owner_doc_date) }}
+        {{ detail_row('ملاحظات الوثيقة', store.owner_doc_notes) }}
+        {% if store.owner_id_date %}{{ detail_row('الملخص', store.owner_id_date) }}{% endif %}
       </div>
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>الوصف والإدارة</h2></div>
+      <div class="card-head"><h2>الاستثمار</h2></div>
       <div class="card-body detail-list">
-        {% for field in ('folder', 'store_type', 'store_date', 'store_elements', 'store_branches', 'managers_and_authorized', 'governorate', 'notes') %}
-          {{ detail_row(field_labels[field], store.get(field)) }}
-        {% endfor %}
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-head">
-        <h2>الإشارات التحفظية</h2>
-        {% if can('update_managed') and store.is_active %}
-        <button class="btn btn-ghost btn-sm" type="button" data-open-modal="flags-modal">تعديل الإشارات</button>
+        {% if store.investor_is_owner in (1, '1', True) %}
+          {{ detail_row('المستثمر', 'نفسه — المالك هو المستثمر') }}
+          {{ detail_row('ثبوتية المستثمر', 'نفس معلومات المالك') }}
+        {% else %}
+          {{ detail_row('المستثمر', store.investors) }}
+          {{ detail_row('نوع الوثيقة', store.investor_doc_type) }}
+          {{ detail_row('رقم الوثيقة / العقد', store.investor_doc_number) }}
+          {{ detail_row('تاريخ الوثيقة / العقد', store.investor_doc_date) }}
+          {{ detail_row('مدة الإيجار', store.investor_lease_duration) }}
+          {{ detail_row('من', store.investor_lease_from) }}
+          {{ detail_row('إلى', store.investor_lease_to) }}
+          {{ detail_row('جهة الإصدار', store.investor_doc_authority) }}
+          {% if store.investors_id_date %}{{ detail_row('الملخص', store.investors_id_date) }}{% endif %}
         {% endif %}
       </div>
-      <div class="card-body flag-list">
-        {% for field in flag_fields %}
-          <div class="flag-item {{ 'has-value' if store.get(field) else '' }}">
-            <span class="flag-label">{{ field_labels[field] }}</span>
-            <span class="flag-value">{{ store.get(field) or 'بدون إشارة' }}</span>
-          </div>
-        {% endfor %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>السجل التجاري</h2></div>
+      <div class="card-body detail-list">
+        {{ detail_row('الحالة', store.commercial_register_status or ('مسجل' if store.commercial_register_number else '—')) }}
+        {{ detail_row('رقم السجل التجاري', store.commercial_register_number) }}
+        {{ detail_row('تاريخ السجل التجاري', store.commercial_register_date) }}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>عناصر المتجر</h2></div>
+      <div class="card-body detail-list">
+        {{ detail_row('النوع', store.store_elements_type) }}
+        {{ detail_row('الرقم', store.store_elements_number) }}
+        {{ detail_row('التاريخ', store.store_elements_date) }}
+        {{ detail_row('جهة الإصدار', store.store_elements_authority) }}
+        {% if store.store_elements %}{{ detail_row('الملخص', store.store_elements) }}{% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>فروع المتجر</h2></div>
+      <div class="card-body detail-list">
+        {{ detail_row('نوع الفرع', store.branch_type) }}
+        {{ detail_row('رقم الفرع', store.branch_number) }}
+        {{ detail_row('محافظة الفرع', store.branch_governorate) }}
+        {% if store.store_branches %}{{ detail_row('الملخص', store.store_branches) }}{% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>المديرون والمفوضون</h2></div>
+      <div class="card-body detail-list">
+        {{ detail_row('الصفة', store.manager_capacity) }}
+        {{ detail_row('الاسم', store.manager_name) }}
+        {{ detail_row('مدة الولاية', store.manager_term) }}
+        {{ detail_row('تاريخ بدء الولاية', store.manager_start_date) }}
+        {% if store.managers_and_authorized %}{{ detail_row('الملخص', store.managers_and_authorized) }}{% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>ملاحظات وإشارات</h2></div>
+      <div class="card-body detail-list">
+        {{ detail_row('إشارات أخرى', store.other_flags) }}
+        {{ detail_row('الانتفاع', store.benefit) }}
+        {{ detail_row('الملاحظات', store.notes) }}
       </div>
     </div>
   </div>
@@ -118,11 +176,33 @@
     <div class="card-body">
       <div class="meta-grid">
         <div><span>أُضيف بواسطة</span><strong>{{ store.created_by_name or '—' }}</strong></div>
-        <div><span>تاريخ الإضافة</span><strong>{{ store.created_at[:16].replace('T', ' ') }}</strong></div>
-        <div><span>آخر تحديث</span><strong>{{ store.updated_at[:16].replace('T', ' ') }}</strong></div>
+        <div><span>تاريخ الإضافة</span><strong>{{ store.created_at|dt }}</strong></div>
+        <div><span>آخر تحديث</span><strong>{{ store.updated_at|dt }}</strong></div>
         <div><span>رقم الإصدار</span><strong>{{ store.row_version }}</strong></div>
         <div><span>البصمة العقارية</span><strong class="mono small">{{ store.location_fingerprint or '—' }}</strong></div>
       </div>
+    </div>
+  </div>
+</section>
+
+<section class="tab-panel" id="panel-legal">
+  <div class="card">
+    <div class="card-head">
+      <div><h2>الإجراءات القانونية</h2><p class="muted">تأمين، حجز، وإشارات دعوى — سجل منظم لكل إجراء</p></div>
+    </div>
+    <div class="card-body">
+      {% include "stores/_legal_actions.html" %}
+    </div>
+  </div>
+</section>
+
+<section class="tab-panel" id="panel-attachments">
+  <div class="card">
+    <div class="card-head">
+      <div><h2>مرفقات السجل</h2><p class="muted">تُحفظ الملفات في مجلد مستقل لكل متجر داخل مجلد قاعدة البيانات</p></div>
+    </div>
+    <div class="card-body">
+      {% include "stores/_attachments.html" %}
     </div>
   </div>
 </section>
@@ -136,18 +216,18 @@
       <div class="timeline">
         {% for item in timeline %}
           <div class="timeline-item">
-            <div class="timeline-dot {{ 'danger' if item.action in ('blocked_identity_edit', 'blocked_duplicate', 'deactivate') else '' }}"></div>
+            <div class="timeline-dot {{ 'danger' if item.action in ('blocked_identity_edit', 'blocked_duplicate', 'deactivate') }}"></div>
             <div class="timeline-body">
               <div class="timeline-top">
                 <strong>{{ item.employee_name or 'النظام' }}</strong>
                 <span class="badge {{ 'danger' if item.action in ('blocked_identity_edit','blocked_duplicate','deactivate','permission_denied') else 'info' }}">
-                  {{ action_labels.get(item.action, item.action) if action_labels is defined else item.action }}
+                  {{ action_labels.get(item.action, item.action) }}
                 </span>
-                <time>{{ item.occurred_at[:16].replace('T', ' ') }}</time>
+                <time>{{ item.occurred_at|dt }}</time>
               </div>
               {% if item.field %}
                 <p>
-                  الحقل: {{ field_labels.get(item.field, item.field) if field_labels is defined else item.field }}
+                  الحقل: {{ field_labels.get(item.field, item.field) }}
                   {% if item.old_value or item.new_value %}
                     — من <span class="mono">{{ item.old_value or '—' }}</span> إلى <span class="mono">{{ item.new_value or '—' }}</span>
                   {% endif %}
@@ -187,7 +267,7 @@
             <td><span class="badge {{ 'warning' if req.status == 'pending' else ('ok' if req.status == 'approved' else 'danger') }}">
               {{ 'قيد الانتظار' if req.status == 'pending' else ('معتمد' if req.status == 'approved' else 'مرفوض') }}
             </span></td>
-            <td>{{ req.requested_at[:16].replace('T', ' ') }}</td>
+            <td>{{ req.requested_at|dt }}</td>
           </tr>
         {% else %}
           <tr><td colspan="6"><div class="empty"><p>لا توجد طلبات تصحيح لهذا المتجر.</p></div></td></tr>
@@ -197,70 +277,6 @@
     </div>
   </div>
 </section>
-
-{# ---------- نافذة التحرير ---------- #}
-<div class="modal-backdrop" id="edit-modal">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="edit-title">
-    <div class="modal-head">
-      <div>
-        <h2 id="edit-title">تحرير الحقول المدارة</h2>
-        <p class="muted">حقول الهوية والعنوان لا تُعدَّل من هنا — فقط الحقول المدارة.</p>
-      </div>
-      <button class="icon-btn" type="button" data-close-modal aria-label="إغلاق"><svg class="icon"><use href="#i-x"/></svg></button>
-    </div>
-    <form class="modal-body" id="edit-form" data-store-id="{{ store.id }}">
-      <input type="hidden" name="expected_row_version" value="{{ store.row_version }}">
-      <div class="form-grid">
-        {% for field in managed_fields %}
-          <div class="field {{ 'span-2' if field in ('notes', 'store_elements', 'managers_and_authorized') else '' }}">
-            <label for="edit-{{ field }}">{{ field_labels[field] }}</label>
-            {% if field in textarea_fields %}
-              <textarea id="edit-{{ field }}" name="{{ field }}" rows="2">{{ store.get(field) or '' }}</textarea>
-            {% else %}
-              <input id="edit-{{ field }}" name="{{ field }}" type="text" value="{{ store.get(field) or '' }}">
-            {% endif %}
-          </div>
-        {% endfor %}
-      </div>
-    </form>
-    <div class="modal-foot">
-      <button class="btn btn-ghost" type="button" data-close-modal>إلغاء</button>
-      <button class="btn btn-primary" type="button" id="save-edit">
-        <svg class="icon"><use href="#i-check"/></svg> حفظ التغييرات
-      </button>
-    </div>
-  </div>
-</div>
-
-{# ---------- نافذة الإشارات ---------- #}
-<div class="modal-backdrop" id="flags-modal">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="flags-title">
-    <div class="modal-head">
-      <div>
-        <h2 id="flags-title">لوحة الإشارات</h2>
-        <p class="muted">الصيغة المقترحة: نوع الإشارة — الرقم — السنة — الجهة — التاريخ</p>
-      </div>
-      <button class="icon-btn" type="button" data-close-modal aria-label="إغلاق"><svg class="icon"><use href="#i-x"/></svg></button>
-    </div>
-    <form class="modal-body" id="flags-form" data-store-id="{{ store.id }}">
-      <input type="hidden" name="expected_row_version" value="{{ store.row_version }}">
-      <div class="form-grid">
-        {% for field in flag_fields %}
-          <div class="field span-2">
-            <label for="flag-{{ field }}">{{ field_labels[field] }}</label>
-            <textarea id="flag-{{ field }}" name="{{ field }}" rows="2">{{ store.get(field) or '' }}</textarea>
-          </div>
-        {% endfor %}
-      </div>
-    </form>
-    <div class="modal-foot">
-      <button class="btn btn-ghost" type="button" data-close-modal>إلغاء</button>
-      <button class="btn btn-primary" type="button" id="save-flags">
-        <svg class="icon"><use href="#i-flag"/></svg> حفظ الإشارات
-      </button>
-    </div>
-  </div>
-</div>
 
 {# ---------- نافذة طلب التصحيح ---------- #}
 <div class="modal-backdrop" id="correction-modal">

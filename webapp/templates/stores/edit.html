@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% from "stores/_fields.html" import text, select, combo, date, textarea, checkbox, tags %}
+{% block content %}
+<div class="edit-head">
+  <div>
+    <a class="back-link" href="{{ url_for('stores.detail', store_id=store.id) }}">
+      <svg class="icon"><use href="#i-arrow-right"/></svg> العودة إلى ملف المتجر
+    </a>
+    <h1>تحرير المتجر رقم {{ store.store_number }}</h1>
+    <p class="muted">{{ store.address }}</p>
+  </div>
+  <div class="edit-actions">
+    <a class="btn btn-ghost" href="{{ url_for('stores.detail', store_id=store.id) }}">إلغاء</a>
+    <button class="btn btn-primary" type="button" id="save-edit-page">
+      <svg class="icon"><use href="#i-check"/></svg> حفظ التغييرات
+    </button>
+  </div>
+</div>
+
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+<form id="edit-form" data-store-id="{{ store.id }}" class="edit-form" novalidate>
+  <input type="hidden" name="expected_row_version" value="{{ store.row_version }}">
+
+  <section class="card">
+    <div class="card-head">
+      <div><h2>بيانات عامة</h2><p class="muted">حقول قابلة للتعديل المباشر</p></div>
+    </div>
+    <div class="card-body">
+      <div class="form-grid">
+        {{ text('folder', 'مجلد', store.get('folder', ''), inputmode='numeric', hint='عدد صحيح 1-999، والمدى الشائع 190-220.') }}
+        {{ select('store_type', 'نوع المتجر', lists.store_types, store.get('store_type', ''), required=True) }}
+        {{ date('store_date', 'تاريخه', store.get('store_date', '')) }}
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div><h2>الهوية والعنوان</h2><p class="muted">حقول ثابتة — تُعدَّل فقط عبر طلب تصحيح يعتمده المدير</p></div>
+      <span class="badge info">ثابتة</span>
+    </div>
+    <div class="card-body">
+      <div class="form-grid">
+        <div class="field"><label>رقم المتجر</label><input value="{{ store.store_number }}" readonly></div>
+        <div class="field"><label>المحافظة</label><input value="{{ store.governorate or '—' }}" readonly></div>
+        <div class="field"><label>المنطقة العقارية</label><input value="{{ store.real_estate_area or '—' }}" readonly></div>
+        <div class="field"><label>الحي</label><input value="{{ store.neighborhood or '—' }}" readonly></div>
+        <div class="field"><label>الشارع</label><input value="{{ store.street or '—' }}" readonly></div>
+        <div class="field"><label>نوع الشارع</label><input value="{{ store.street_type or '—' }}" readonly></div>
+        <div class="field"><label>البناء</label><input value="{{ store.building or '—' }}" readonly></div>
+        <div class="field"><label>رقم المحضر</label><input value="{{ store.minutes_number or '—' }} {{ store.minutes_suffix or '' }}" readonly></div>
+        <div class="field"><label>رقم المقسم</label><input value="{{ store.subdivision_number or '—' }} {{ store.subdivision_suffix or '' }}" readonly></div>
+        <div class="field"><label>الأبواب</label><input value="{{ store.doors or '—' }}" readonly></div>
+        <div class="field span-2"><label>العنوان</label><textarea rows="2" readonly>{{ store.address }}</textarea></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><div><h2>المالك</h2></div></div>
+    <div class="card-body">
+      <div class="form-grid">
+        {{ select('owner_type', 'نوع الكيان', lists.entity_types, store.get('owner_type', ''), required=True) }}
+        {{ select('owner_doc_type', 'نوع وثيقة المالك', lists.owner_doc_types, store.get('owner_doc_type', '')) }}
+        {{ combo('owner', 'اسم المالك', [], store.get('owner', ''), 'اسم الفرد أو الورثة أو الشركة', required=True, span=2, extra='data-suggest="owner"') }}
+        {{ select('owner_doc_authority', 'جهة الإصدار', lists.doc_authorities, store.get('owner_doc_authority', '')) }}
+        {{ text('owner_doc_number', 'رقم الوثيقة', store.get('owner_doc_number', '')) }}
+        {{ date('owner_doc_date', 'تاريخ الوثيقة', store.get('owner_doc_date', '')) }}
+        {{ textarea('owner_doc_notes', 'ملاحظات الوثيقة', store.get('owner_doc_notes', ''), rows=2, span=2) }}
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><div><h2>المستثمر</h2></div></div>
+    <div class="card-body">
+      <div class="form-grid">
+        <div class="field span-2">
+          {{ checkbox('investor_is_owner', 'المستثمر هو المالك نفسه', store.get('investor_is_owner') in (1, '1', True)) }}
+        </div>
+        {{ combo('investors', 'اسم المستثمر', [], store.get('investors', ''), 'اسم المستثمر أو «نفسه»', span=2, extra='data-suggest="investors"') }}
+        {{ select('investor_doc_type', 'نوع وثيقة المستثمر', lists.investor_doc_types, store.get('investor_doc_type', '')) }}
+        {{ text('investor_doc_number', 'رقم الوثيقة / العقد', store.get('investor_doc_number', '')) }}
+        {{ date('investor_doc_date', 'تاريخ الوثيقة / العقد', store.get('investor_doc_date', '')) }}
+        {{ select('investor_lease_duration', 'مدة الإيجار', lists.lease_durations, store.get('investor_lease_duration', '')) }}
+        {{ date('investor_lease_from', 'من تاريخ', store.get('investor_lease_from', '')) }}
+        {{ date('investor_lease_to', 'إلى تاريخ', store.get('investor_lease_to', '')) }}
+        {{ select('investor_doc_authority', 'جهة الإصدار', lists.doc_authorities, store.get('investor_doc_authority', '')) }}
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><div><h2>السجل التجاري</h2></div></div>
+    <div class="card-body">
+      <div class="form-grid">
+        {{ select('commercial_register_status', 'حالة السجل التجاري', lists.commercial_register_statuses, store.get('commercial_register_status', 'مسجل'), required=True) }}
+        {{ text('commercial_register_number', 'رقم السجل التجاري', store.get('commercial_register_number', ''), inputmode='numeric') }}
+        {{ date('commercial_register_date', 'تاريخ السجل التجاري', store.get('commercial_register_date', '')) }}
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><div><h2>عناصر المتجر وفروعه</h2></div></div>
+    <div class="card-body">
+      <div class="form-grid">
+        {{ select('store_elements_type', 'نوع عنصر المتجر', lists.store_element_types, store.get('store_elements_type', '')) }}
+        {{ text('store_elements_number', 'رقم العنصر', store.get('store_elements_number', '')) }}
+        {{ date('store_elements_date', 'تاريخ العنصر', store.get('store_elements_date', '')) }}
+        {{ select('store_elements_authority', 'جهة الإصدار', lists.doc_authorities, store.get('store_elements_authority', '')) }}
+        {{ select('branch_type', 'نوع الفرع', lists.branch_types, store.get('branch_type', '')) }}
+        {{ text('branch_number', 'رقم الفرع', store.get('branch_number', '')) }}
+        {{ select('branch_governorate', 'محافظة الفرع', lists.governorates, store.get('branch_governorate', '')) }}
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><div><h2>المديرون والمفوضون</h2></div></div>
+    <div class="card-body">
+      <div class="form-grid">
+        {{ select('manager_capacity', 'الصفة', lists.manager_capacities, store.get('manager_capacity', '')) }}
+        {{ text('manager_name', 'الاسم', store.get('manager_name', ''), span=2) }}
+        {{ text('manager_term', 'مدة الولاية', store.get('manager_term', ''), placeholder='مثال: أربع سنوات') }}
+        {{ date('manager_start_date', 'تاريخ بدء الولاية', store.get('manager_start_date', '')) }}
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><div><h2>ملاحظات وإشارات</h2></div></div>
+    <div class="card-body">
+      <div class="form-grid">
+        {{ textarea('other_flags', 'إشارات أخرى', store.get('other_flags', ''), rows=2, span=2) }}
+        {{ textarea('benefit', 'الانتفاع', store.get('benefit', ''), rows=2) }}
+        {{ textarea('notes', 'الملاحظات', store.get('notes', ''), rows=3, span=2) }}
+      </div>
+    </div>
+  </section>
+
+  <div class="edit-sticky">
+    <a class="btn btn-ghost" href="{{ url_for('stores.detail', store_id=store.id) }}">إلغاء</a>
+    <button class="btn btn-primary" type="button" id="save-edit-page-bottom">
+      <svg class="icon"><use href="#i-check"/></svg> حفظ التغييرات
+    </button>
+  </div>
+</form>
+{% endblock %}

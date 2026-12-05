@@ -1,0 +1,55 @@
+<div id="attachments-panel">
+  <span id="attachments-count" hidden>{{ attachments|length }}</span>
+  {% if error %}
+    <div class="alert alert-error">
+      <svg class="icon"><use href="#i-alert"/></svg><span>{{ error }}</span>
+    </div>
+  {% endif %}
+
+  <form class="upload-form"
+        hx-post="{{ url_for('stores.upload_attachment', store_id=store.id) }}"
+        hx-encoding="multipart/form-data"
+        hx-target="#attachments-panel"
+        hx-swap="outerHTML">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label class="dropzone">
+      <svg class="icon"><use href="#i-upload"/></svg>
+      <strong>اسحب الملفات هنا أو انقر للاختيار</strong>
+      <span>PDF، صور، Word، Excel — حتى 15 ميجابايت لكل ملف</span>
+      <input type="file" name="files" multiple required>
+    </label>
+    <button class="btn btn-primary" type="submit">
+      <svg class="icon"><use href="#i-upload"/></svg> رفع المرفقات
+    </button>
+  </form>
+
+  <div class="attachment-list">
+    {% for file in attachments %}
+      <div class="attachment-item">
+        <div class="attachment-icon">{{ (file.extension or 'file')|upper }}</div>
+        <div class="attachment-meta">
+          <strong>{{ file.original_name }}</strong>
+          <small>{{ file.file_size|filesize }} · {{ file.uploaded_by_name or '—' }} · {{ file.created_at|dt }}</small>
+        </div>
+        <div class="attachment-actions">
+          <a class="icon-btn" href="{{ url_for('stores.download_attachment', attachment_id=file.id) }}" title="تنزيل">
+            <svg class="icon"><use href="#i-download"/></svg>
+          </a>
+          {% if can('delete_attachments') %}
+          <button class="icon-btn danger" type="button"
+                  hx-post="{{ url_for('stores.delete_attachment', store_id=store.id, attachment_id=file.id) }}"
+                  hx-target="#attachments-panel" hx-swap="outerHTML" title="حذف">
+            <svg class="icon"><use href="#i-x"/></svg>
+          </button>
+          {% endif %}
+        </div>
+      </div>
+    {% else %}
+      <div class="empty">
+        <svg class="icon"><use href="#i-file"/></svg>
+        <h3>لا توجد مرفقات</h3>
+        <p>أرفق المستندات المطلوبة لمراجعة السجل.</p>
+      </div>
+    {% endfor %}
+  </div>
+</div>

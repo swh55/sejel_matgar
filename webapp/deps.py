@@ -10,6 +10,7 @@ from flask import current_app, flash, g, jsonify, redirect, request, session, ur
 from common.db import Database
 from common.permissions import ensure
 from common.service import Service
+from common.value_lists import values as list_values_raw
 
 APP_NAME = "واجهة الويب"
 
@@ -21,6 +22,17 @@ def get_db():
         db.open()
         g.db = db
     return g.db
+
+
+def get_list(key: str) -> list[dict]:
+    """قراءة قائمة قيم مع تخزين مؤقت لكل طلب."""
+    cache = getattr(g, "value_lists", None)
+    if cache is None:
+        cache = {}
+        g.value_lists = cache
+    if key not in cache:
+        cache[key] = list_values_raw(get_db(), key)
+    return cache[key]
 
 
 def get_service() -> Service:

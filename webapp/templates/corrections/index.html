@@ -42,7 +42,7 @@
           <td class="cell-truncate" title="{{ req.proposed_value }}">{{ req.proposed_value }}</td>
           <td class="cell-truncate" title="{{ req.reason }}">{{ req.reason }}</td>
           <td>{{ req.requested_by_name or '' }}</td>
-          <td>{{ req.requested_at[:16].replace('T', ' ') }}</td>
+          <td>{{ req.requested_at|dt }}</td>
           <td class="col-actions">
             {% if status == 'pending' %}
             <div class="row-actions">

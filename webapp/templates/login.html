@@ -8,9 +8,11 @@
   <section class="auth-visual">
     <div class="auth-glow"></div>
     <div class="auth-visual-inner">
-      <div class="auth-emblem">س</div>
+      <div class="auth-emblem">
+        <img src="{{ url_for('static', filename='img/logo.png') }}" alt="شعار مديرية الشركات في حلب">
+      </div>
       <h2>سجل المتجر</h2>
-      <p class="auth-lead">أمانة السجل التجاري بحلب</p>
+      <p class="auth-lead">{{ registry_name }}</p>
       <ul class="auth-points">
         <li><svg class="icon"><use href="#i-shield"/></svg><span>سجل موثّق لكل عملية باسم الموظف ووقتها</span></li>
         <li><svg class="icon"><use href="#i-database"/></svg><span>قاعدة بيانات واحدة مشتركة على الشبكة المحلية</span></li>
@@ -18,12 +20,14 @@
       </ul>
     </div>
     <div class="auth-watermark" aria-hidden="true">سجل</div>
-    <div class="auth-visual-foot">أمانة السجل التجاري بحلب — نظام داخلي</div>
+    <div class="auth-visual-foot">{{ registry_name }} — نظام داخلي</div>
   </section>
 
   <section class="auth-panel">
     <div class="auth-card">
-      <div class="auth-logo">س</div>
+      <div class="auth-logo">
+        <img src="{{ url_for('static', filename='img/logo.png') }}" alt="شعار مديرية الشركات في حلب">
+      </div>
       <h1>تسجيل الدخول</h1>
       <p class="auth-sub">أدخل بياناتك للمتابعة إلى نظام السجل</p>
 
@@ -66,6 +70,7 @@
         <span class="dot"></span>
         <span>{{ registry_name }}</span>
       </div>
+      <p class="auth-credit">برمجة: م. عبدالله المبارك — <a href="https://datascoop.pro/" target="_blank" rel="noopener">داتا سكوب</a></p>
     </div>
   </section>
 </div>

@@ -39,7 +39,7 @@
             {% elif emp.locked_until %}<span class="badge warning">مقفل</span>
             {% else %}<span class="badge ok">نشط</span>{% endif %}
           </td>
-          <td>{{ emp.last_login_at[:16].replace('T', ' ') if emp.last_login_at else '—' }}</td>
+          <td>{{ emp.last_login_at|dt if emp.last_login_at else '—' }}</td>
           <td class="col-actions">
             <div class="row-actions">
               <button class="icon-btn" type="button" title="إعادة تعيين كلمة المرور"

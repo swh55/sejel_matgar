@@ -2,9 +2,52 @@
 from __future__ import annotations
 
 import re
+from datetime import date
 
 from .arabic import normalize_number
 from .config import PASSWORD_MIN_LENGTH
+
+
+def normalize_date(value) -> str:
+    """تحويل صيغ التواريخ الشائعة إلى ISO (YYYY-MM-DD) مع الحفاظ على النص عند التعذّر."""
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    match = re.fullmatch(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})", raw)
+    if match:
+        year, month, day = (int(part) for part in match.groups())
+        try:
+            return date(year, month, day).isoformat()
+        except ValueError:
+            return raw
+    match = re.fullmatch(r"(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})", raw)
+    if match:
+        first, second, year = (int(part) for part in match.groups())
+        if first > 12 >= second:
+            day, month = first, second
+        elif second > 12 >= first:
+            day, month = second, first
+        else:
+            day, month = first, second
+        try:
+            return date(year, month, day).isoformat()
+        except ValueError:
+            return raw
+    match = re.fullmatch(r"(\d{1,2})[-/.]?(\d{1,2})(\d{4})", raw)
+    if match:
+        day, month, year = (int(part) for part in match.groups())
+        try:
+            return date(year, month, day).isoformat()
+        except ValueError:
+            return raw
+    match = re.fullmatch(r"(\d{2})(\d{2})[-/.](\d{4})", raw)
+    if match:
+        day, month, year = (int(part) for part in match.groups())
+        try:
+            return date(year, month, day).isoformat()
+        except ValueError:
+            return raw
+    return raw
 
 
 def parse_store_number(value) -> int:
@@ -34,6 +77,16 @@ def validate_store_payload(data: dict) -> list[str]:
         warnings.append("رقم المحضر فارغ — يُستحسن تعبئته لأنه أساس بصمة الموقع")
     if len(str(data.get("notes") or "")) > 20000:
         warnings.append("الملاحظات تتجاوز الحد الموصى به (20,000 حرف)")
+    folder = str(data.get("folder") or "").strip()
+    if folder:
+        if not folder.isdigit():
+            warnings.append("رقم المجلد يجب أن يكون عددًا صحيحًا")
+        else:
+            number = int(folder)
+            if not 1 <= number <= 999:
+                warnings.append("رقم المجلد خارج النطاق 1-999")
+            elif not 190 <= number <= 220:
+                warnings.append(f"رقم المجلد {number} خارج المدى الشائع 190-220 — يُرجى مراجعته")
     return warnings
 
 

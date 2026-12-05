@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="lists-layout">
+  <aside class="card lists-side">
+    <div class="card-head"><div><h2>القوائم</h2><p class="muted">{{ summary|length }} قائمة قابلة للتعديل</p></div></div>
+    <div class="lists-nav">
+      {% for item in summary %}
+        <a class="lists-nav-item {{ 'active' if item.key == current_key else '' }}" href="{{ url_for('lists.index', key=item.key) }}">
+          <span>{{ item.title }}</span>
+          <small>{{ item.active }} / {{ item.total }}</small>
+        </a>
+      {% else %}
+        <div class="empty"><p>لا توجد قوائم بعد.</p></div>
+      {% endfor %}
+    </div>
+  </aside>
+
+  <section class="card lists-main">
+    <div class="card-head">
+      <div>
+        <h2>{{ current_title }}</h2>
+        <p class="muted">القيم المفعلة تظهر في القوائم المنسدلة داخل النماذج.</p>
+      </div>
+      <span class="badge muted">{{ values|length }} قيمة</span>
+    </div>
+    <div class="card-body">
+      <form method="post" action="{{ url_for('lists.add', key=current_key) }}" class="add-value-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="new-value">قيمة جديدة</label>
+          <input id="new-value" name="value" type="text" required placeholder="أدخل القيمة">
+        </div>
+        <div class="field">
+          <label for="new-label">تسمية عرض (اختياري)</label>
+          <input id="new-label" name="label" type="text" placeholder="مثل: محافظة حلب">
+        </div>
+        <button class="btn btn-primary" type="submit">
+          <svg class="icon"><use href="#i-plus"/></svg> إضافة
+        </button>
+      </form>
+
+      <div class="table-wrap">
+        <table class="table table-hover">
+          <thead>
+            <tr><th>القيمة</th><th>التسمية</th><th>الترتيب</th><th>الحالة</th><th class="col-actions">إجراءات</th></tr>
+          </thead>
+          <tbody>
+          {% for item in values %}
+            <tr>
+              <td class="cell-strong">{{ item.value }}</td>
+              <td>{{ item.label or '—' }}</td>
+              <td>{{ item.sort_order }}</td>
+              <td>
+                {% if item.is_active %}<span class="badge ok">مفعلة</span>{% else %}<span class="badge muted">معطلة</span>{% endif %}
+              </td>
+              <td class="col-actions">
+                <div class="row-actions">
+                  <button class="icon-btn" type="button" title="تعديل"
+                          data-edit-value="{{ item.id }}" data-value="{{ item.value }}"
+                          data-label="{{ item.label }}" data-sort="{{ item.sort_order }}"
+                          data-active="{{ '1' if item.is_active else '0' }}">
+                    <svg class="icon"><use href="#i-edit"/></svg>
+                  </button>
+                  {% if item.is_active %}
+                  <form method="post" action="{{ url_for('lists.deactivate', key=current_key, value_id=item.id) }}">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                    <button class="icon-btn danger" type="submit" title="تعطيل">
+                      <svg class="icon"><use href="#i-x"/></svg>
+                    </button>
+                  </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5"><div class="empty"><p>لا توجد قيم في هذه القائمة.</p></div></td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="modal-backdrop" id="value-modal" data-key="{{ current_key }}">
+  <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="value-modal-title">
+    <div class="modal-head">
+      <div><h2 id="value-modal-title">تعديل قيمة</h2><p class="muted">تُطبَّق التغييرات على القوائم المنسدلة فورًا.</p></div>
+      <button class="icon-btn" type="button" data-close-modal><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+    <form class="modal-body" method="post" id="value-form">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <div class="field">
+        <label for="edit-value">القيمة</label>
+        <input id="edit-value" name="value" type="text" required>
+      </div>
+      <div class="field">
+        <label for="edit-label">التسمية</label>
+        <input id="edit-label" name="label" type="text">
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="edit-sort">الترتيب</label>
+          <input id="edit-sort" name="sort_order" type="number" step="1">
+        </div>
+        <div class="field">
+          <label class="check" style="margin-top:24px">
+            <input id="edit-active" name="is_active" type="checkbox" value="1">
+            <span>مفعلة</span>
+          </label>
+        </div>
+      </div>
+    </form>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" type="button" data-close-modal>إلغاء</button>
+      <button class="btn btn-primary" type="button" id="save-value">
+        <svg class="icon"><use href="#i-check"/></svg> حفظ
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}

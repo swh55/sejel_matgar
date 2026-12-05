@@ -84,7 +84,7 @@
           <td class="tone-ok">{{ job.inserted }}</td>
           <td class="tone-danger">{{ job.rejected }}</td>
           <td class="tone-warning">{{ job.review }}</td>
-          <td class="nowrap">{{ job.created_at[:16].replace('T', ' ') }}</td>
+          <td class="nowrap">{{ job.created_at|dt }}</td>
         </tr>
       {% else %}
         <tr><td colspan="7"><div class="empty"><p>لم تُستورد أي ملفات بعد.</p></div></td></tr>

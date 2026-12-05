@@ -5,7 +5,7 @@ import socket
 from datetime import datetime
 from pathlib import Path
 
-from . import corrections, employees, exporter, importer, stores
+from . import attachments, corrections, employees, exporter, importer, legal_actions, stores, value_lists
 from .audit import build_filters, log, log_access
 from .config import (
     LOCK_MINUTES,
@@ -179,6 +179,27 @@ class Service:
         )
 
     # ------------------------------------------------------------ المتاجر
+    def next_store_number(self) -> int:
+        return stores.next_store_number(self)
+
+    def suggest(self, field: str, term: str) -> list[str]:
+        """اقتراحات تلقائية لاسم المالك/المستثمر أو قيمة حقل من السجلات السابقة."""
+        allowed = {
+            "owner": "owner", "investors": "investors", "neighborhood": "neighborhood",
+            "street": "street", "building": "building", "owner_doc_authority": "owner_doc_authority",
+        }
+        column = allowed.get(field)
+        if not column:
+            return []
+        term = str(term or "").strip()
+        params = [f"%{term}%"] if term else []
+        where = f"WHERE {column} != '' AND {column} LIKE ?" if term else f"WHERE {column} != ''"
+        rows = self.db.query(
+            f"SELECT DISTINCT {column} AS value FROM stores {where} ORDER BY value ASC LIMIT 20",
+            params,
+        )
+        return [row["value"] for row in rows if row["value"]]
+
     def search_stores(self, params: dict) -> dict:
         return stores.search_stores(self, params)
 
@@ -214,6 +235,45 @@ class Service:
         if fmt == "csv":
             return exporter.build_stores_csv(rows)
         return exporter.build_stores_workbook(rows)
+
+    # ------------------------------------------------------------ قوائم القيم
+    def value_list(self, key: str) -> list[dict]:
+        return value_lists.values(self.db, key)
+
+    def value_lists_summary(self) -> list[dict]:
+        return value_lists.lists_summary(self.db)
+
+    def create_list_value(self, key: str, value: str, label: str = "") -> dict:
+        return value_lists.create_value(self, key, value, label)
+
+    def update_list_value(self, value_id: int, **fields) -> dict:
+        return value_lists.update_value(self, value_id, **fields)
+
+    def deactivate_list_value(self, value_id: int) -> dict:
+        return value_lists.deactivate_value(self, value_id)
+
+    # ------------------------------------------------------------ المرفقات
+    def attachments(self, store_id: int) -> list[dict]:
+        return attachments.list_attachments(self, store_id)
+
+    def add_attachment(self, store_id: int, file) -> dict:
+        return attachments.add_attachment(self, store_id, file)
+
+    def delete_attachment(self, attachment_id: int) -> dict:
+        return attachments.delete_attachment(self, attachment_id)
+
+    def resolve_attachment(self, attachment_id: int):
+        return attachments.resolve_attachment(self, attachment_id)
+
+    # ------------------------------------------------------------ الإجراءات القانونية
+    def legal_actions(self, store_id: int) -> list[dict]:
+        return legal_actions.list_actions(self, store_id)
+
+    def add_legal_action(self, store_id: int, payload: dict) -> dict:
+        return legal_actions.add_action(self, store_id, payload)
+
+    def delete_legal_action(self, action_id: int) -> dict:
+        return legal_actions.delete_action(self, action_id)
 
     # ------------------------------------------------------------ السجلات
     def audit(self, params: dict) -> dict:
@@ -323,11 +383,16 @@ class Service:
             "SELECT COALESCE(NULLIF(store_type, ''), 'غير محدد') AS t, COUNT(*) AS c "
             "FROM stores GROUP BY t"
         )
+        by_folder_rows = self.db.query(
+            """SELECT COALESCE(NULLIF(folder, ''), 'غير محدد') AS f, COUNT(*) AS c
+               FROM stores GROUP BY f ORDER BY c DESC, f ASC LIMIT 12"""
+        )
         return {
             "total_stores": total,
             "active_stores": active,
             "inactive_stores": total - active,
             "by_store_type": {row["t"]: row["c"] for row in by_type_rows},
+            "by_folder": {row["f"]: row["c"] for row in by_folder_rows},
             "flags": {
                 "seizure": flag_count("seizure_norm"),
                 "insurance": flag_count("insurance_norm"),

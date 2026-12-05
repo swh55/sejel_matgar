@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 
 from .arabic import fuzzy_match, normalize_arabic, normalize_number
 from .audit import audit_scope, log, log_access
@@ -10,12 +11,13 @@ from .errors import ServiceError
 from .fingerprint import compute_fingerprint, fingerprint_is_partial_match
 from .permissions import ensure
 from .security import now_str
-from .validators import parse_store_number, validate_store_payload
+from .validators import normalize_date, parse_store_number, validate_store_payload
+from . import value_lists
 
 IDENTITY_FIELDS = (
     "store_number", "address", "real_estate_area", "minutes_number",
     "subdivision_number", "doors", "neighborhood", "plot", "street",
-    "shop_number", "building",
+    "shop_number", "building", "governorate",
 )
 
 MANAGED_FIELDS = (
@@ -23,7 +25,16 @@ MANAGED_FIELDS = (
     "commercial_register_number", "commercial_register_date",
     "insurance", "benefit", "seizure", "other_flags", "lawsuit_indicators",
     "folder", "store_type", "store_date", "store_elements", "store_branches",
-    "managers_and_authorized", "notes", "governorate",
+    "managers_and_authorized", "notes",
+    "owner_type", "owner_doc_type", "owner_doc_authority", "owner_doc_number",
+    "owner_doc_date", "owner_doc_notes", "minutes_suffix", "subdivision_suffix",
+    "street_type", "commercial_register_status", "investor_is_owner",
+    "investor_doc_type", "investor_doc_number", "investor_doc_date",
+    "investor_lease_duration", "investor_lease_from", "investor_lease_to",
+    "investor_doc_authority", "store_elements_type", "store_elements_number",
+    "store_elements_date", "store_elements_authority", "branch_type",
+    "branch_number", "branch_governorate", "manager_capacity", "manager_name",
+    "manager_term", "manager_start_date",
 )
 
 NORMALIZED_FIELDS = {
@@ -53,7 +64,8 @@ SORT_COLUMNS = {
     "commercial_register_number": "commercial_register_number",
     "store_type": "store_type", "created_at": "created_at",
     "updated_at": "updated_at", "is_active": "is_active",
-    "neighborhood": "neighborhood",
+    "neighborhood": "neighborhood", "folder": "folder",
+    "governorate": "governorate", "owner_type": "owner_type",
 }
 
 STORE_COLUMNS = IDENTITY_FIELDS + MANAGED_FIELDS
@@ -83,10 +95,204 @@ def _like(term: str) -> str:
     return f"%{escaped}%"
 
 
+
+def _join_parts(parts) -> str:
+    return " ".join(str(part) for part in parts if str(part or "").strip())
+
+
+def normalize_governorate(value) -> str:
+    """توحيد صيغ المحافظة."""
+    raw = str(value or "").strip()
+    if raw in ("حلب", "حلب "):
+        return "محافظة حلب"
+    if raw in ("دمشق", "دمشق "):
+        return "محافظة دمشق"
+    return raw
+
+
+def normalize_store_type(value) -> str:
+    """توحيد صيغ نوع المتجر الشائعة."""
+    raw = str(value or "").strip()
+    mapping = {
+        "نهائي": "متجر نهائي",
+        "متجر نهائي": "متجر نهائي",
+        "بحاجة ترميم": "يحتاج ترميم",
+        "ترميم": "يحتاج ترميم",
+        "يحتاج ترميم": "يحتاج ترميم",
+        "بلا سجلات": "بلا سجلات",
+        "يحتاج تدقيق": "يحتاج تدقيق",
+    }
+    return mapping.get(raw, raw)
+
+
+def normalize_doors(value) -> str:
+    """توحيد فواصل الأبواب إلى « - » مع الحفاظ على المدى."""
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    for separator in ("،", ",", "/", "_", "+", "|"):
+        raw = raw.replace(separator, " - ")
+    raw = re.sub(r"\s+", " ", raw)
+    return raw.strip(" -")
+
+
+def split_number_suffix(value) -> tuple[str, str]:
+    """فصل الرقم عن الملحق النصي (محضر # 123 → 123، محضر)."""
+    raw = str(value or "").strip()
+    if not raw:
+        return "", ""
+    digits = "".join(ch for ch in raw if ch.isdigit() or ch in "٠١٢٣٤٥٦٧٨٩")
+    suffix = "".join(ch for ch in raw if not (ch.isdigit() or ch in "٠١٢٣٤٥٦٧٨٩"))
+    suffix = suffix.strip(" #:-—–")
+    return normalize_number(digits), suffix.strip()
+
+
+def compose_address(data: dict) -> str:
+    """توليد العنوان من الحقول المنظمة بدل الإدخال اليدوي."""
+    prefix = " - ".join(
+        str(data.get(field) or "").strip()
+        for field in ("governorate", "neighborhood", "street", "building")
+        if str(data.get(field) or "").strip()
+    )
+    details: list[str] = []
+    minutes = str(data.get("minutes_number") or "").strip()
+    if minutes:
+        suffix = str(data.get("minutes_suffix") or "").strip()
+        details.append(f"محضر {minutes}" + (f" {suffix}" if suffix else ""))
+    subdivision = str(data.get("subdivision_number") or "").strip()
+    if subdivision:
+        suffix = str(data.get("subdivision_suffix") or "").strip()
+        details.append(f"مقسم {subdivision}" + (f" {suffix}" if suffix else ""))
+    doors = str(data.get("doors") or "").strip()
+    if doors:
+        details.append(f"أبواب {doors}")
+    area = str(data.get("real_estate_area") or "").strip()
+    if area:
+        details.append(f"منطقة عقارية {area}")
+    if prefix and details:
+        return prefix + "، " + "، ".join(details)
+    return prefix or "، ".join(details)
+
+
+def compose_owner_proof(data: dict) -> str:
+    return _join_parts([
+        data.get("owner_doc_type") or "",
+        f"رقم {data.get('owner_doc_number')}" if data.get("owner_doc_number") else "",
+        f"تاريخ {data.get('owner_doc_date')}" if data.get("owner_doc_date") else "",
+        f"صادر عن {data.get('owner_doc_authority')}" if data.get("owner_doc_authority") else "",
+        data.get("owner_doc_notes") or "",
+    ])
+
+
+def compose_investor_proof(data: dict) -> str:
+    if str(data.get("investor_is_owner") or "") == "1" or str(data.get("investors") or "").strip() == "نفسه":
+        return "نفس معلومات المالك"
+    return _join_parts([
+        data.get("investor_doc_type") or "",
+        f"رقم {data.get('investor_doc_number')}" if data.get("investor_doc_number") else "",
+        f"تاريخ {data.get('investor_doc_date')}" if data.get("investor_doc_date") else "",
+        f"مدة الإيجار {data.get('investor_lease_duration')}" if data.get("investor_lease_duration") else "",
+        f"من {data.get('investor_lease_from')}" if data.get("investor_lease_from") else "",
+        f"حتى {data.get('investor_lease_to')}" if data.get("investor_lease_to") else "",
+        f"صادر عن {data.get('investor_doc_authority')}" if data.get("investor_doc_authority") else "",
+    ])
+
+
+def compose_store_elements(data: dict) -> str:
+    return _join_parts([
+        data.get("store_elements_type") or "",
+        f"رقم {data.get('store_elements_number')}" if data.get("store_elements_number") else "",
+        f"تاريخ {data.get('store_elements_date')}" if data.get("store_elements_date") else "",
+        f"صادر عن {data.get('store_elements_authority')}" if data.get("store_elements_authority") else "",
+    ])
+
+
+def compose_store_branches(data: dict) -> str:
+    return _join_parts([
+        data.get("branch_type") or "",
+        f"رقم {data.get('branch_number')}" if data.get("branch_number") else "",
+        data.get("branch_governorate") or "",
+    ])
+
+
+def compose_managers(data: dict) -> str:
+    return _join_parts([
+        data.get("manager_capacity") or "",
+        data.get("manager_name") or "",
+        f"مدة الولاية {data.get('manager_term')}" if data.get("manager_term") else "",
+        f"من {data.get('manager_start_date')}" if data.get("manager_start_date") else "",
+    ])
+
+
+def _compose_structured(data: dict) -> dict:
+    """توليد الملخصات النصية من الحقول المنظمة."""
+    result = dict(data)
+    if any(result.get(field) for field in (
+        "owner_doc_type", "owner_doc_number", "owner_doc_date",
+        "owner_doc_authority", "owner_doc_notes",
+    )):
+        result["owner_id_date"] = compose_owner_proof(result)
+    if str(result.get("investor_is_owner") or "") == "1" or str(result.get("investors") or "").strip() == "نفسه":
+        result["investors_id_date"] = "نفس معلومات المالك"
+        if not str(result.get("investors") or "").strip():
+            result["investors"] = "نفسه"
+    elif any(result.get(field) for field in (
+        "investor_doc_type", "investor_doc_number", "investor_doc_date",
+        "investor_lease_duration", "investor_lease_from", "investor_lease_to",
+        "investor_doc_authority",
+    )):
+        result["investors_id_date"] = compose_investor_proof(result)
+    if any(result.get(field) for field in (
+        "store_elements_type", "store_elements_number", "store_elements_date", "store_elements_authority",
+    )):
+        result["store_elements"] = compose_store_elements(result)
+    if any(result.get(field) for field in ("branch_type", "branch_number", "branch_governorate")):
+        result["store_branches"] = compose_store_branches(result)
+    if any(result.get(field) for field in ("manager_capacity", "manager_name", "manager_term", "manager_start_date")):
+        result["managers_and_authorized"] = compose_managers(result)
+    if not str(result.get("address") or "").strip():
+        result["address"] = compose_address(result)
+    return result
+
+
+def _ensure_combo_values(svc, data: dict) -> None:
+    """إضافة قيم الحقول القابلة للإضافة (الحي/الشارع/البناء) إلى قوائم القيم."""
+    for key, field in (("neighborhoods", "neighborhood"), ("streets", "street"), ("buildings", "building")):
+        value = str(data.get(field) or "").strip()
+        if value:
+            value_lists.ensure_value(svc.db, key, value, svc.employee, svc.machine_name, svc.app_name)
+
+
+def next_store_number(svc) -> int:
+    """أول رقم متاح بعد آخر رقم مسجل."""
+    row = svc.db.one("SELECT MAX(store_number) AS max_number FROM stores")
+    return int(row["max_number"] or 0) + 1
+
 def _payload_data(payload: dict) -> dict:
     data = {key: ("" if payload.get(key) is None else str(payload.get(key))) for key in STORE_COLUMNS}
-    data["store_number"] = parse_store_number(data.get("store_number"))
-    return data
+    raw_number = str(data.get("store_number") or "").strip()
+    data["store_number"] = parse_store_number(raw_number) if raw_number else ""
+    data["investor_is_owner"] = "1" if str(data.get("investor_is_owner") or "").lower() in ("1", "true", "on") else "0"
+    for field in (
+        "store_date", "commercial_register_date", "owner_doc_date", "investor_doc_date",
+        "investor_lease_from", "investor_lease_to", "store_elements_date", "manager_start_date",
+    ):
+        data[field] = normalize_date(data.get(field))
+    data["doors"] = normalize_doors(data.get("doors"))
+    data["folder"] = re.sub(r"^\s*مجلد\s*", "", str(data.get("folder") or "")).strip()
+    data["governorate"] = normalize_governorate(data.get("governorate"))
+    data["store_type"] = normalize_store_type(data.get("store_type"))
+    if not str(data.get("minutes_suffix") or "").strip():
+        number, suffix = split_number_suffix(data.get("minutes_number"))
+        if suffix:
+            data["minutes_number"] = number
+            data["minutes_suffix"] = suffix
+    if not str(data.get("subdivision_suffix") or "").strip():
+        number, suffix = split_number_suffix(data.get("subdivision_number"))
+        if suffix:
+            data["subdivision_number"] = number
+            data["subdivision_suffix"] = suffix
+    return _compose_structured(data)
 
 
 # ---------------------------------------------------------------- فحص التكرار
@@ -144,6 +350,7 @@ def duplicate_check(svc, payload: dict) -> dict:
     _apply_norms(data)
     result: dict = {
         "store_number": data["store_number"],
+        "suggested_number": None,
         "location_fingerprint": data["location_fingerprint"],
         "exact_number": None,
         "exact_fingerprint": None,
@@ -151,12 +358,15 @@ def duplicate_check(svc, payload: dict) -> dict:
         "name_warnings": _name_warnings(svc, data),
         "warnings": validate_store_payload(data),
     }
-    number_match = svc.db.one(
-        "SELECT * FROM stores WHERE registry_id = ? AND store_number = ?",
-        (REGISTRY_ID, data["store_number"]),
-    )
-    if number_match:
-        result["exact_number"] = _public(number_match)
+    if data["store_number"]:
+        number_match = svc.db.one(
+            "SELECT * FROM stores WHERE registry_id = ? AND store_number = ?",
+            (REGISTRY_ID, data["store_number"]),
+        )
+        if number_match:
+            result["exact_number"] = _public(number_match)
+    else:
+        result["suggested_number"] = next_store_number(svc)
     if data["location_fingerprint"]:
         fp_match = svc.db.one(
             "SELECT * FROM stores WHERE registry_id = ? AND location_fingerprint = ?",
@@ -173,6 +383,8 @@ def duplicate_check(svc, payload: dict) -> dict:
 
 def create_store(svc, payload: dict) -> dict:
     ensure(svc, "create_store")
+    if not str(payload.get("store_number") or "").strip():
+        payload = {**payload, "store_number": str(next_store_number(svc))}
     data = _payload_data(payload)
     if not str(data.get("address") or "").strip():
         raise ServiceError(422, "العنوان إلزامي")
@@ -231,6 +443,7 @@ def create_store(svc, payload: dict) -> dict:
     except Exception as exc:
         raise ServiceError(409, "تعارض في قاعدة البيانات: رقم المتجر أو بصمة الموقع مكررة") from exc
 
+    _ensure_combo_values(svc, data)
     row = svc.db.one("SELECT * FROM stores WHERE id = ?", (store_id,))
     return {"store": _public(row), "warnings": check["warnings"], "name_warnings": check["name_warnings"]}
 
@@ -284,6 +497,16 @@ def update_store(svc, store_id: int, payload: dict) -> dict:
             changes.append((field, old_value, new_value))
             values[field] = new_value
 
+    structured = _compose_structured({**store, **values})
+    for field in (
+        "owner_id_date", "investors_id_date", "store_elements",
+        "store_branches", "managers_and_authorized",
+    ):
+        new_value = str(structured.get(field) or "")
+        if new_value and new_value != str(store.get(field) or ""):
+            values[field] = new_value
+            changes.append((field, str(store.get(field) or ""), new_value))
+
     if not changes:
         return {"store": _public(store), "changes": [], "message": "لا توجد تغييرات"}
 
@@ -307,6 +530,7 @@ def update_store(svc, store_id: int, payload: dict) -> dict:
                 reason=payload.get("reason") or None,
                 machine=svc.machine_name, app=svc.app_name)
 
+    _ensure_combo_values(svc, values)
     row = svc.db.one("SELECT * FROM stores WHERE id = ?", (store_id,))
     return {
         "store": _public(row),
@@ -390,6 +614,12 @@ def _build_where(filters: dict, include_text: bool = True) -> tuple[str, list]:
     if filters.get("governorate"):
         where.append("governorate LIKE ? ESCAPE '\\'")
         params.append(_like(str(filters["governorate"])))
+    if filters.get("neighborhood"):
+        where.append("neighborhood LIKE ? ESCAPE '\\'")
+        params.append(_like(str(filters["neighborhood"])))
+    if filters.get("folder"):
+        where.append("folder = ?")
+        params.append(str(filters["folder"]).strip())
     if filters.get("date_from"):
         where.append("created_at >= ?")
         params.append(filters["date_from"])

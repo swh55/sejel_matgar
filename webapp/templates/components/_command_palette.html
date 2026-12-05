@@ -38,6 +38,9 @@
       <a class="cmdk-item" href="{{ url_for('system.backup') }}" data-search="النسخ الاحتياطي backup">
         <svg class="icon"><use href="#i-archive"/></svg><span>النسخ الاحتياطي</span>
       </a>
+      <a class="cmdk-item" href="{{ url_for('lists.index') }}" data-search="قوائم القيم الاعدادات lists">
+        <svg class="icon"><use href="#i-sliders"/></svg><span>قوائم القيم</span>
+      </a>
       {% endif %}
       {% if can('view_audit') %}
       <a class="cmdk-item" href="{{ url_for('audit.index') }}" data-search="سجل التغييرات audit">

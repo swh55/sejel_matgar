@@ -368,7 +368,7 @@
             var check = data.check;
             if (check.exact_number || check.exact_fingerprint) return;
             if (check.partial_matches && check.partial_matches.length) {
-              var override = document.getElementById("override_reason");
+              var override = document.getElementById("f-override_reason") || document.getElementById("override_reason");
               if (override) {
                 if (!override.value.trim()) {
                   toast("أدخل سبب تجاوز التطابق الجزئي للمتابعة.", "error");
@@ -586,6 +586,236 @@
       if (strong) strong.textContent = fileInput.files.length ? fileInput.files[0].name : "اختر ملف Excel";
     });
   }
+
+
+  /* --------------------------------------------------------- توليد العنوان */
+  (function initAddress() {
+    var preview = document.getElementById("address-preview");
+    if (!preview) return;
+    var manual = document.getElementById("address-manual");
+    var fields = ["governorate", "neighborhood", "street", "building", "minutes_number",
+                  "minutes_suffix", "subdivision_number", "subdivision_suffix", "doors", "real_estate_area"];
+    var value = function (name) {
+      var el = document.querySelector('[name="' + name + '"]');
+      return el ? el.value.trim() : "";
+    };
+    var build = function () {
+      var prefix = [value("governorate"), value("neighborhood"), value("street"), value("building")]
+        .filter(Boolean).join(" - ");
+      var details = [];
+      if (value("minutes_number")) {
+        details.push("محضر " + value("minutes_number") + (value("minutes_suffix") ? " " + value("minutes_suffix") : ""));
+      }
+      if (value("subdivision_number")) {
+        details.push("مقسم " + value("subdivision_number") + (value("subdivision_suffix") ? " " + value("subdivision_suffix") : ""));
+      }
+      if (value("doors")) details.push("أبواب " + value("doors"));
+      if (value("real_estate_area")) details.push("منطقة عقارية " + value("real_estate_area"));
+      return prefix && details.length ? prefix + "، " + details.join("، ") : (prefix || details.join("، "));
+    };
+    var refresh = function () {
+      if (manual && manual.checked) return;
+      preview.value = build();
+    };
+    fields.forEach(function (name) {
+      var el = document.querySelector('[name="' + name + '"]');
+      if (el) {
+        el.addEventListener("input", refresh);
+        el.addEventListener("change", refresh);
+      }
+    });
+    if (manual) {
+      manual.addEventListener("change", function () {
+        preview.readOnly = !manual.checked;
+        if (!manual.checked) refresh();
+        else preview.focus();
+      });
+    }
+    refresh();
+  })();
+
+  /* --------------------------------------------------------- إدخال الأبواب */
+  document.querySelectorAll(".tag-input").forEach(function (box) {
+    var name = box.getAttribute("data-tag-name");
+    var hidden = document.getElementById("f-" + name);
+    var entry = box.querySelector(".tag-entry");
+    var chips = (hidden && hidden.value ? hidden.value : "").split(" - ").filter(Boolean);
+
+    var render = function () {
+      box.querySelectorAll(".tag-chip").forEach(function (chip) { chip.remove(); });
+      chips.forEach(function (chip, index) {
+        var el = document.createElement("span");
+        el.className = "tag-chip";
+        el.innerHTML = "<span></span><button type=\"button\" aria-label=\"إزالة\"><svg class=\"icon\"><use href=\"#i-x\"/></svg></button>";
+        el.querySelector("span").textContent = chip;
+        el.querySelector("button").addEventListener("click", function () {
+          chips.splice(index, 1);
+          render();
+        });
+        box.insertBefore(el, entry);
+      });
+      if (hidden) hidden.value = chips.join(" - ");
+    };
+
+    var add = function () {
+      var raw = entry.value.trim();
+      if (!raw) return;
+      raw.split(/[،,_+|\/]+/).map(function (part) { return part.trim(); }).filter(Boolean).forEach(function (part) {
+        part = part.replace(/\s*-\s*/g, "-");
+        if (chips.indexOf(part) === -1) chips.push(part);
+      });
+      entry.value = "";
+      render();
+    };
+
+    entry.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" || event.key === "," || event.key === "،") {
+        event.preventDefault();
+        add();
+      } else if (event.key === "Backspace" && !entry.value && chips.length) {
+        chips.pop();
+        render();
+      }
+    });
+    entry.addEventListener("blur", add);
+    render();
+  });
+
+  /* --------------------------------------------------------- الاقتراحات التلقائية */
+  document.querySelectorAll("[data-suggest]").forEach(function (input) {
+    var field = input.getAttribute("data-suggest");
+    var listId = input.getAttribute("list");
+    var timer = null;
+    input.addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        fetch("/api/suggest?field=" + encodeURIComponent(field) + "&q=" + encodeURIComponent(input.value), { credentials: "same-origin" })
+          .then(function (res) { return res.json(); })
+          .then(function (data) {
+            var list = listId ? document.getElementById(listId) : null;
+            if (!list) return;
+            list.innerHTML = "";
+            (data.values || []).forEach(function (value) {
+              var option = document.createElement("option");
+              option.value = value;
+              list.appendChild(option);
+                            });
+          })
+          .catch(function () {});
+      }, 250);
+    });
+  });
+
+  /* --------------------------------------------------------- المستثمر هو المالك */
+  (function initInvestor() {
+    var toggle = document.getElementById("f-investor_is_owner");
+    if (!toggle) return;
+    var investors = document.getElementById("f-investors");
+    var owner = document.getElementById("f-owner");
+    var fields = ["investor_doc_type", "investor_doc_number", "investor_doc_date",
+                  "investor_lease_duration", "investor_lease_from", "investor_lease_to", "investor_doc_authority"];
+    var sync = function () {
+      var same = toggle.checked;
+      if (same) {
+        if (investors && !investors.value.trim() && owner) investors.value = owner.value;
+        if (investors) investors.disabled = true;
+        fields.forEach(function (name) {
+          var el = document.getElementById("f-" + name);
+          if (el) el.disabled = true;
+        });
+      } else {
+        if (investors) investors.disabled = false;
+        fields.forEach(function (name) {
+          var el = document.getElementById("f-" + name);
+          if (el) el.disabled = false;
+        });
+      }
+    };
+    toggle.addEventListener("change", sync);
+    if (owner) owner.addEventListener("input", function () { if (toggle.checked && investors) investors.value = owner.value; });
+    sync();
+  })();
+
+  /* --------------------------------------------------------- حالة السجل التجاري */
+  (function initCommercial() {
+    var status = document.getElementById("f-commercial_register_status");
+    if (!status) return;
+    var number = document.getElementById("f-commercial_register_number");
+    var date = document.getElementById("f-commercial_register_date");
+    var sync = function () {
+      var registered = status.value === "مسجل" || status.value === "";
+      if (number) number.disabled = !registered;
+      if (date) date.disabled = !registered;
+    };
+    status.addEventListener("change", sync);
+    sync();
+  })();
+
+  /* --------------------------------------------------------- حفظ صفحة التحرير */
+  (function initEditPage() {
+    var form = document.getElementById("edit-form");
+    if (!form) return;
+    var save = function () {
+      var data = {};
+      new FormData(form).forEach(function (value, key) { data[key] = value; });
+      var buttons = [document.getElementById("save-edit-page"), document.getElementById("save-edit-page-bottom")].filter(Boolean);
+      buttons.forEach(function (btn) { btn.disabled = true; });
+      api("/api/stores/" + form.getAttribute("data-store-id") + "/edit", { body: data })
+        .then(function (res) {
+          toast(res.message || "تم حفظ التغييرات.");
+          setTimeout(function () {
+            window.location = "/stores/" + form.getAttribute("data-store-id");
+          }, 800);
+        })
+        .catch(function (err) {
+          toast(err.message, "error");
+          buttons.forEach(function (btn) { btn.disabled = false; });
+        });
+    };
+    [document.getElementById("save-edit-page"), document.getElementById("save-edit-page-bottom")].forEach(function (btn) {
+      if (btn) btn.addEventListener("click", save);
+    });
+  })();
+
+  /* --------------------------------------------------------- نافذة تعديل القيم */
+  (function initValueModal() {
+    var modal = document.getElementById("value-modal");
+    if (!modal) return;
+    var form = document.getElementById("value-form");
+    document.querySelectorAll("[data-edit-value]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        document.getElementById("edit-value").value = btn.getAttribute("data-value") || "";
+        document.getElementById("edit-label").value = btn.getAttribute("data-label") || "";
+        document.getElementById("edit-sort").value = btn.getAttribute("data-sort") || "0";
+        document.getElementById("edit-active").checked = btn.getAttribute("data-active") === "1";
+        var key = modal.getAttribute("data-key") || "governorates";
+        form.setAttribute("action", "/lists/" + encodeURIComponent(key) + "/" + btn.getAttribute("data-edit-value") + "/update");
+        openModal("value-modal");
+      });
+    });
+    var save = document.getElementById("save-value");
+    if (save && form) save.addEventListener("click", function () { form.requestSubmit(); });
+  })();
+
+  /* --------------------------------------------------------- إعدادات htmx */
+  document.body.addEventListener("htmx:configRequest", function (event) {
+    event.detail.headers["X-CSRF-Token"] = CSRF;
+  });
+  document.body.addEventListener("htmx:responseError", function () {
+    toast("تعذّر إكمال العملية.", "error");
+  });
+  document.body.addEventListener("htmx:afterSwap", function (event) {
+    if (event.target.id === "attachments-panel") {
+      var count = document.getElementById("attachments-count");
+      var badge = document.getElementById("tab-count-attachments");
+      if (count && badge) badge.textContent = count.textContent;
+    }
+    if (event.target.id === "legal-panel") {
+      var legalCount = document.getElementById("legal-count");
+      var legalBadge = document.getElementById("tab-count-legal");
+      if (legalCount && legalBadge) legalBadge.textContent = legalCount.textContent;
+    }
+  });
 
   /* --------------------------------------------------------- اختصارات عامة */
   document.addEventListener("keydown", function (event) {

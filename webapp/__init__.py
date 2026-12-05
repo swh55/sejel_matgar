@@ -13,16 +13,17 @@ from flask import (
     session,
     url_for,
 )
+from markupsafe import Markup
 
 from common.config import REGISTRY_NAME
 from common.errors import DBError, ServiceError
 from common.permissions import ROLE_LABELS, role_allowed
 from common.service import Service
 
-from .deps import generate_csrf, get_db, wants_json
+from .deps import generate_csrf, get_db, get_list, wants_json
 from .settings import load_settings
 
-__version__ = "2.1.0"
+__version__ = "2.2.0"
 
 
 def create_app(overrides: dict | None = None, testing: bool = False) -> Flask:
@@ -43,12 +44,30 @@ def create_app(overrides: dict | None = None, testing: bool = False) -> Flask:
     )
     app.json.ensure_ascii = False
 
+    @app.template_filter("dt")
+    def dt(value):
+        text = str(value or "")[:16].replace("T", " ")
+        return Markup(f'<span dir="ltr" class="ltr">{text}</span>')
+
+    @app.template_filter("filesize")
+    def filesize(value):
+        try:
+            size = float(value or 0)
+        except (TypeError, ValueError):
+            return "0 KB"
+        for unit in ("B", "KB", "MB", "GB"):
+            if size < 1024 or unit == "GB":
+                return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
+            size /= 1024
+        return f"{size:.1f} GB"
+
     from .views.audit import bp as audit_bp
     from .views.auth import bp as auth_bp
     from .views.corrections import bp as corrections_bp
     from .views.dashboard import bp as dashboard_bp
     from .views.employees import bp as employees_bp
     from .views.imports import bp as imports_bp
+    from .views.lists import bp as lists_bp
     from .views.reports import bp as reports_bp
     from .views.stores import bp as stores_bp
     from .views.system import bp as system_bp
@@ -56,6 +75,7 @@ def create_app(overrides: dict | None = None, testing: bool = False) -> Flask:
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(stores_bp)
+    app.register_blueprint(lists_bp)
     app.register_blueprint(employees_bp)
     app.register_blueprint(corrections_bp)
     app.register_blueprint(audit_bp)
@@ -116,6 +136,8 @@ def create_app(overrides: dict | None = None, testing: bool = False) -> Flask:
             "registry_name": REGISTRY_NAME,
             "app_version": __version__,
             "csrf_token": generate_csrf,
+            "list_values": lambda key: [item["value"] for item in get_list(key)],
+            "list_items": get_list,
             "today": date.today().isoformat(),
         }
 

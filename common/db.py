@@ -57,6 +57,8 @@ class Database:
         try:
             if create or not self.has_tables():
                 self.init_schema()
+            from .migrations import ensure_schema
+            ensure_schema(self)
         except sqlite3.DatabaseError as exc:
             self.close()
             raise DBError("تعذّر تهيئة قاعدة البيانات") from exc

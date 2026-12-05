@@ -27,6 +27,11 @@ PERMISSIONS: dict[str, tuple[str, ...]] = {
     "export_search": ("manager", "supervisor", "entry", "viewer"),
     "export_audit": ("manager", "supervisor", "entry"),
     "import_data": ("manager",),
+    "manage_lists": ("manager",),
+    "upload_attachments": ("manager", "supervisor", "entry"),
+    "delete_attachments": ("manager",),
+    "manage_legal_actions": ("manager", "supervisor", "entry"),
+    "delete_legal_actions": ("manager",),
 }
 
 PERMISSION_LABELS = {
@@ -44,6 +49,11 @@ PERMISSION_LABELS = {
     "export_search": "تصدير نتائج البحث",
     "export_audit": "تصدير سجل التغييرات",
     "import_data": "استيراد البيانات",
+    "manage_lists": "إدارة قوائم القيم",
+    "upload_attachments": "رفع المرفقات",
+    "delete_attachments": "حذف المرفقات",
+    "manage_legal_actions": "إضافة الإجراءات القانونية",
+    "delete_legal_actions": "حذف الإجراءات القانونية",
 }
 
 

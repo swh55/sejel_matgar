@@ -9,7 +9,7 @@ from flask import Blueprint, jsonify, render_template, request, send_file
 from common.errors import ServiceError
 from common.exporter import export_filename
 
-from ..deps import get_service, login_required, permission_required
+from ..deps import get_list, get_service, login_required, permission_required
 from ..labels import (
     ACTION_LABELS,
     FIELD_LABELS,
@@ -23,12 +23,25 @@ bp = Blueprint("stores", __name__)
 
 ALL_FIELDS = IDENTITY_FIELDS + MANAGED_FIELDS
 
+LIST_KEYS = (
+    "governorates", "real_estate_areas", "neighborhoods", "streets",
+    "buildings", "store_types", "entity_types", "owner_doc_types",
+    "doc_authorities", "investor_doc_types", "commercial_register_statuses",
+    "store_element_types", "branch_types", "manager_capacities",
+    "lease_durations", "courts", "banks", "legal_action_types", "street_types",
+)
+
+
+def _lists() -> dict[str, list[str]]:
+    return {key: [item["value"] for item in get_list(key)] for key in LIST_KEYS}
+
 
 def _filters_from_args() -> dict:
     allowed = (
         "store_number", "owner", "investors", "address", "notes",
         "commercial_register_number", "store_type", "governorate",
         "real_estate_area", "status", "flags", "date_from", "date_to",
+        "folder", "neighborhood",
         "page", "page_size", "sort_by", "sort_dir",
     )
     return {key: value for key, value in request.args.items() if key in allowed and value != ""}
@@ -99,6 +112,7 @@ def new():
     service = get_service()
     payload = {key: "" for key in ALL_FIELDS}
     payload["store_type"] = "متجر نهائي"
+    next_number = service.next_store_number()
     error = ""
     check = None
 
@@ -130,6 +144,8 @@ def new():
         managed_fields=MANAGED_FIELDS,
         flag_fields=FLAG_FIELDS,
         textarea_fields=TEXTAREA_FIELDS,
+        lists=_lists(),
+        next_number=next_number,
     )
 
 
@@ -140,6 +156,8 @@ def detail(store_id: int):
     store = service.get_store(store_id)
     timeline = service.store_audit(store_id)
     requests = service.store_corrections(store_id)
+    attachments = service.attachments(store_id)
+    legal = service.legal_actions(store_id)
     return render_template(
         "stores/detail.html",
         page_title=f"متجر رقم {store['store_number']}",
@@ -147,12 +165,15 @@ def detail(store_id: int):
         store=store,
         timeline=timeline["items"],
         corrections=requests["items"],
+        attachments=attachments,
+        legal_actions=legal,
         field_labels=FIELD_LABELS,
         action_labels=ACTION_LABELS,
         identity_fields=IDENTITY_FIELDS,
         managed_fields=MANAGED_FIELDS,
         flag_fields=FLAG_FIELDS,
         textarea_fields=TEXTAREA_FIELDS,
+        lists=_lists(),
     )
 
 
@@ -164,13 +185,139 @@ def print_sheet(store_id: int):
     return render_template(
         "stores/print.html",
         store=store,
+        legal_actions=service.legal_actions(store_id),
         field_labels=FIELD_LABELS,
         identity_fields=IDENTITY_FIELDS,
         managed_fields=MANAGED_FIELDS,
         flag_fields=FLAG_FIELDS,
-        registry_name="أمانة السجل التجاري بحلب",
+        registry_name="مديرية الشركات في حلب",
         today=date.today().isoformat(),
     )
+
+
+@bp.route("/api/stores/next-number")
+@login_required
+def api_next_number():
+    return jsonify({"ok": True, "number": get_service().next_store_number()})
+
+
+@bp.route("/api/suggest")
+@login_required
+def api_suggest():
+    field = request.args.get("field", "")
+    term = request.args.get("q", "")
+    return jsonify({"ok": True, "values": get_service().suggest(field, term)})
+
+
+@bp.route("/stores/<int:store_id>/edit")
+@permission_required("update_managed")
+def edit(store_id: int):
+    service = get_service()
+    store = service.get_store(store_id, log_view=False)
+    return render_template(
+        "stores/edit.html",
+        page_title=f"تحرير المتجر {store['store_number']}",
+        page_sub=store["address"],
+        store=store,
+        field_labels=FIELD_LABELS,
+        identity_fields=IDENTITY_FIELDS,
+        managed_fields=MANAGED_FIELDS,
+        textarea_fields=TEXTAREA_FIELDS,
+        lists=_lists(),
+    )
+
+
+def _attachment_context(store_id: int, error: str = ""):
+    service = get_service()
+    store = service.get_store(store_id, log_view=False)
+    return render_template(
+        "stores/_attachments.html",
+        store=store,
+        attachments=service.attachments(store_id),
+        error=error,
+    )
+
+
+@bp.route("/stores/<int:store_id>/attachments", methods=["GET"])
+@login_required
+def attachments_panel(store_id: int):
+    return _attachment_context(store_id)
+
+
+@bp.route("/stores/<int:store_id>/attachments", methods=["POST"])
+@permission_required("upload_attachments")
+def upload_attachment(store_id: int):
+    service = get_service()
+    error = ""
+    files = request.files.getlist("files")
+    if not files:
+        single = request.files.get("file")
+        files = [single] if single else []
+    for file in files:
+        if not file or not file.filename:
+            continue
+        try:
+            service.add_attachment(store_id, file)
+        except ServiceError as exc:
+            error = exc.message
+            break
+    return _attachment_context(store_id, error)
+
+
+@bp.route("/stores/<int:store_id>/attachments/<int:attachment_id>/delete", methods=["POST"])
+@permission_required("delete_attachments")
+def delete_attachment(store_id: int, attachment_id: int):
+    get_service().delete_attachment(attachment_id)
+    return _attachment_context(store_id)
+
+
+@bp.route("/attachments/<int:attachment_id>")
+@login_required
+def download_attachment(attachment_id: int):
+    path, meta = get_service().resolve_attachment(attachment_id)
+    return send_file(
+        str(path),
+        as_attachment=True,
+        download_name=meta["original_name"],
+        mimetype=meta["mime_type"] or "application/octet-stream",
+    )
+
+
+def _legal_context(store_id: int, error: str = ""):
+    service = get_service()
+    store = service.get_store(store_id, log_view=False)
+    return render_template(
+        "stores/_legal_actions.html",
+        store=store,
+        legal_actions=service.legal_actions(store_id),
+        action_types=[item["value"] for item in get_list("legal_action_types")],
+        courts=[item["value"] for item in get_list("courts")],
+        banks=[item["value"] for item in get_list("banks")],
+        error=error,
+    )
+
+
+@bp.route("/stores/<int:store_id>/legal-actions", methods=["GET"])
+@login_required
+def legal_panel(store_id: int):
+    return _legal_context(store_id)
+
+
+@bp.route("/stores/<int:store_id>/legal-actions", methods=["POST"])
+@permission_required("manage_legal_actions")
+def add_legal_action(store_id: int):
+    try:
+        get_service().add_legal_action(store_id, request.form.to_dict())
+    except ServiceError as exc:
+        return _legal_context(store_id, exc.message)
+    return _legal_context(store_id)
+
+
+@bp.route("/stores/<int:store_id>/legal-actions/<int:action_id>/delete", methods=["POST"])
+@permission_required("delete_legal_actions")
+def delete_legal_action(store_id: int, action_id: int):
+    get_service().delete_legal_action(action_id)
+    return _legal_context(store_id)
 
 
 @bp.route("/api/stores/duplicate-check", methods=["POST"])
