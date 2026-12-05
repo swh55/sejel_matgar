@@ -1653,6 +1653,15 @@ img, svg { vertical-align: middle; }
    ========================================================================== */
 
 .auth-page { background: var(--bg); }
+.auth-theme {
+  position: fixed;
+  top: 22px;
+  inset-inline-start: 22px;
+  z-index: 5;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-1);
+}
 .auth {
   min-height: 100vh;
   display: grid;
