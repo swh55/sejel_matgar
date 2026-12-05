@@ -6,6 +6,7 @@
     </div>
   {% endif %}
 
+  {% if can('upload_attachments') %}
   <form class="upload-form"
         hx-post="{{ url_for('stores.upload_attachment', store_id=store.id) }}"
         hx-encoding="multipart/form-data"
@@ -22,6 +23,7 @@
       <svg class="icon"><use href="#i-upload"/></svg> رفع المرفقات
     </button>
   </form>
+  {% endif %}
 
   <div class="attachment-list">
     {% for file in attachments %}
